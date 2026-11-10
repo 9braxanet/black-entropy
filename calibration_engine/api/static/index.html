@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Black Entropy — Calibration Engine</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg:       #0d0d0f;
+    --surface:  #141418;
+    --border:   #2a2a35;
+    --purple:   #7f77dd;
+    --teal:     #1db884;
+    --coral:    #e05c3a;
+    --text:     #e8e6f0;
+    --muted:    #8a8799;
+    --good:     #1db884;
+    --warn:     #e0a03a;
+    --bad:      #e05c3a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'SF Mono', 'Fira Code', monospace; font-size: 13px; }
+
+  header { padding: 20px 28px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 16px; }
+  .logo { font-size: 18px; font-weight: 700; letter-spacing: 0.1em; color: var(--purple); }
+  .subtitle { color: var(--muted); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); animation: pulse 2s infinite; margin-left: auto; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--border); border-top: 1px solid var(--border); }
+  .metric { background: var(--surface); padding: 20px 24px; }
+  .metric-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 8px; }
+  .metric-value { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+  .metric-sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .good { color: var(--good); } .warn { color: var(--warn); } .bad { color: var(--bad); } .purple { color: var(--purple); }
+
+  .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--border); border-top: 1px solid var(--border); }
+  .panel { background: var(--surface); padding: 24px; }
+  .panel-full { grid-column: 1 / -1; }
+  .panel-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); padding: 0 0 10px 0; border-bottom: 1px solid var(--border); }
+  td { padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 12px; }
+  td:not(:first-child) { text-align: right; }
+  th:not(:first-child) { text-align: right; }
+  tr:last-child td { border-bottom: none; }
+
+  .flag { display: inline-block; padding: 2px 8px; border-radius: 3px; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+  .flag-ok         { background: rgba(29,184,132,0.15); color: var(--good); }
+  .flag-thin       { background: rgba(138,135,153,0.15); color: var(--muted); }
+  .flag-over       { background: rgba(224,92,58,0.15);  color: var(--bad); }
+  .flag-low        { background: rgba(224,160,58,0.15); color: var(--warn); }
+
+  .murphy-bar { display: flex; gap: 1px; height: 6px; border-radius: 3px; overflow: hidden; margin-top: 8px; }
+  .murphy-unc  { background: var(--muted); }
+  .murphy-res  { background: var(--good); }
+  .murphy-rel  { background: var(--bad); }
+  .murphy-legend { display: flex; gap: 16px; margin-top: 8px; }
+  .murphy-legend-item { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
+  .dot { width: 8px; height: 8px; border-radius: 2px; }
+
+  .refresh-btn { background: var(--border); border: none; color: var(--muted); padding: 6px 14px; border-radius: 4px; cursor: pointer; font-family: inherit; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; transition: all 0.2s; }
+  .refresh-btn:hover { background: var(--purple); color: white; }
+  .error { color: var(--bad); font-size: 11px; padding: 12px 0; }
+  .loading { color: var(--muted); font-size: 11px; }
+  .api-url { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+  #api-input { background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 6px 12px; border-radius: 4px; font-family: inherit; font-size: 11px; width: 220px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">BLACK ENTROPY</div>
+    <div class="subtitle">Calibration Engine · SABLE Monitor</div>
+  </div>
+  <div class="api-url">
+    <span style="color:var(--muted);font-size:11px">API</span>
+    <input id="api-input" value="http://localhost:8100" placeholder="http://localhost:8100">
+    <button class="refresh-btn" onclick="loadAll()">↻ Refresh</button>
+  </div>
+  <div class="status-dot" id="status-dot"></div>
+</header>
+
+<!-- Top metrics -->
+<div class="grid">
+  <div class="metric">
+    <div class="metric-label">Brier Score</div>
+    <div class="metric-value good" id="brier">—</div>
+    <div class="metric-sub">lower is better · random = 0.25</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">ECE</div>
+    <div class="metric-value purple" id="ece">—</div>
+    <div class="metric-sub">expected calibration error</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">Directional Accuracy</div>
+    <div class="metric-value" id="dir-acc">—</div>
+    <div class="metric-sub">edge direction vs outcome</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">Resolved Predictions</div>
+    <div class="metric-value purple" id="n-resolved">—</div>
+    <div class="metric-sub">total scored forecasts</div>
+  </div>
+</div>
+
+<!-- Credibility protocol metrics -->
+<div class="grid">
+  <div class="metric">
+    <div class="metric-label">Evidence Odds</div>
+    <div class="metric-value purple" id="evidence-odds">—</div>
+    <div class="metric-sub">"1 in X that the edge is luck"</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">Anytime-Valid p</div>
+    <div class="metric-value" id="anytime-p">—</div>
+    <div class="metric-sub">valid at every peek · target ≤ 0.05</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">CLV Win Rate · T+48h</div>
+    <div class="metric-value" id="clv-win">—</div>
+    <div class="metric-sub" id="clv-sub">market moves toward us</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">Ledger</div>
+    <div class="metric-value" id="ledger-status">—</div>
+    <div class="metric-sub" id="ledger-head">hash-chained · append-only</div>
+  </div>
+</div>
+
+<!-- Main panels -->
+<div class="panels">
+
+  <!-- Reliability diagram -->
+  <div class="panel">
+    <div class="panel-title" style="display:flex;justify-content:space-between">
+      <span>Reliability Diagram</span>
+      <span id="reliability-status" class="loading">loading…</span>
+    </div>
+    <div style="position:relative;height:240px"><canvas id="reliability-chart"></canvas></div>
+  </div>
+
+  <!-- Murphy decomposition -->
+  <div class="panel">
+    <div class="panel-title">Murphy Decomposition</div>
+    <div id="murphy-content">
+      <div class="loading">loading…</div>
+    </div>
+    <div style="margin-top:32px">
+      <div class="panel-title" style="border-top:1px solid var(--border);padding-top:18px;margin-top:4px">Edge Statistics</div>
+      <div id="edge-content"><div class="loading">loading…</div></div>
+    </div>
+  </div>
+
+  <!-- Domain breakdown -->
+  <div class="panel panel-full">
+    <div class="panel-title">Domain Breakdown</div>
+    <div id="domain-content"><div class="loading">loading…</div></div>
+  </div>
+
+  <!-- Closing line value -->
+  <div class="panel">
+    <div class="panel-title">Closing Line Value</div>
+    <div id="clv-content"><div class="loading">loading…</div></div>
+  </div>
+
+  <!-- Ledger events -->
+  <div class="panel">
+    <div class="panel-title" style="display:flex;justify-content:space-between">
+      <span>Ledger — Recent Events</span>
+      <span id="chain-verdict" class="loading">verifying…</span>
+    </div>
+    <div id="ledger-content"><div class="loading">loading…</div></div>
+  </div>
+
+  <!-- Edge drift -->
+  <div class="panel panel-full">
+    <div class="panel-title">Edge Drift Monitor</div>
+    <div id="drift-content"><div class="loading">loading…</div></div>
+  </div>
+
+</div>
+
+<script>
+const API = () => document.getElementById('api-input').value.replace(/\/$/, '');
+let reliabilityChart = null;
+
+async function apiFetch(path) {
+  const r = await fetch(API() + path);
+  if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
+  return r.json();
+}
+
+function colourBrier(v) {
+  if (v < 0.15) return 'good';
+  if (v < 0.22) return 'warn';
+  return 'bad';
+}
+
+function fmt(v, decimals=3) {
+  return typeof v === 'number' ? v.toFixed(decimals) : '—';
+}
+
+function flagClass(flag) {
+  if (!flag) return '';
+  const f = flag.toUpperCase();
+  if (f === 'OK') return 'flag-ok';
+  if (f === 'THIN') return 'flag-thin';
+  if (f.includes('OVER') || f.includes('UNDER')) return 'flag-over';
+  if (f.includes('LOW')) return 'flag-low';
+  return 'flag-thin';
+}
+
+// ── Metrics ──────────────────────────────────────────────────────────────────
+async function loadMetrics() {
+  try {
+    const d = await apiFetch('/metrics');
+    const bv = d.brier;
+    document.getElementById('brier').textContent = fmt(bv);
+    document.getElementById('brier').className = 'metric-value ' + colourBrier(bv);
+    document.getElementById('ece').textContent = fmt(d.ece);
+    const da = d.edge?.directional_accuracy;
+    const el = document.getElementById('dir-acc');
+    el.textContent = da !== undefined ? (da * 100).toFixed(1) + '%' : '—';
+    el.className = 'metric-value ' + (da > 0.55 ? 'good' : da > 0.50 ? 'warn' : 'bad');
+    document.getElementById('n-resolved').textContent = d.n ?? '—';
+
+    // Murphy
+    const m = d.murphy;
+    if (m) {
+      const total = m.uncertainty + 0.001;
+      const uncPct  = (m.uncertainty  / total * 100).toFixed(1);
+      const resPct  = (m.resolution   / total * 100).toFixed(1);
+      const relPct  = (m.reliability  / total * 100).toFixed(1);
+      document.getElementById('murphy-content').innerHTML = `
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:16px">
+          <div><div style="color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px">Uncertainty</div>
+               <div style="font-size:20px;font-weight:700;color:var(--muted)">${fmt(m.uncertainty)}</div>
+               <div style="font-size:10px;color:var(--muted)">irreducible</div></div>
+          <div><div style="color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px">Resolution</div>
+               <div style="font-size:20px;font-weight:700;color:var(--good)">${fmt(m.resolution)}</div>
+               <div style="font-size:10px;color:var(--muted)">higher = better</div></div>
+          <div><div style="color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px">Reliability</div>
+               <div style="font-size:20px;font-weight:700;color:var(--bad)">${fmt(m.reliability)}</div>
+               <div style="font-size:10px;color:var(--muted)">lower = better</div></div>
+        </div>
+        <div class="murphy-bar">
+          <div class="murphy-unc" style="flex:${uncPct}"></div>
+          <div class="murphy-res" style="flex:${resPct}"></div>
+          <div class="murphy-rel" style="flex:${relPct}"></div>
+        </div>
+        <div class="murphy-legend">
+          <div class="murphy-legend-item"><div class="dot" style="background:var(--muted)"></div>Uncertainty</div>
+          <div class="murphy-legend-item"><div class="dot" style="background:var(--good)"></div>Resolution</div>
+          <div class="murphy-legend-item"><div class="dot" style="background:var(--bad)"></div>Reliability</div>
+        </div>`;
+    }
+
+    // Edge stats
+    const e = d.edge;
+    if (e) {
+      document.getElementById('edge-content').innerHTML = `
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div><span style="color:var(--muted);font-size:10px">Mean Edge</span><div style="font-size:16px;font-weight:700;margin-top:4px">${fmt(e.mean_edge, 4)}</div></div>
+          <div><span style="color:var(--muted);font-size:10px">Mean |Edge|</span><div style="font-size:16px;font-weight:700;margin-top:4px">${fmt(e.mean_abs_edge, 4)}</div></div>
+          <div><span style="color:var(--muted);font-size:10px">Correct when edge > 4%</span><div style="font-size:16px;font-weight:700;margin-top:4px">${e.n_trades_above_4pct ?? '—'} trades</div></div>
+          <div><span style="color:var(--muted);font-size:10px">Edge when correct</span><div style="font-size:16px;font-weight:700;color:var(--good);margin-top:4px">${fmt(e.mean_edge_when_correct, 4)}</div></div>
+        </div>`;
+    }
+
+    document.getElementById('status-dot').style.background = 'var(--good)';
+  } catch(e) {
+    if (e.message.includes('422')) {
+      ['brier','ece','dir-acc'].forEach(id => document.getElementById(id).textContent = 'n/a');
+      document.getElementById('n-resolved').textContent = '< 5';
+      document.getElementById('murphy-content').innerHTML = '<div class="loading">Need ≥5 resolved predictions</div>';
+      document.getElementById('edge-content').innerHTML = '';
+    } else {
+      document.getElementById('status-dot').style.background = 'var(--bad)';
+    }
+  }
+}
+
+// ── Reliability chart ────────────────────────────────────────────────────────
+async function loadReliability() {
+  const status = document.getElementById('reliability-status');
+  try {
+    const d = await apiFetch('/reliability');
+    const bins = d.bins;
+    status.textContent = `${bins.length} bins`;
+
+    const labels    = bins.map(b => (b.bin_centre * 100).toFixed(0) + '%');
+    const predicted = bins.map(b => b.mean_predicted);
+    const actual    = bins.map(b => b.freq_actual);
+    const diagonal  = bins.map(b => b.bin_centre);
+
+    const ctx = document.getElementById('reliability-chart').getContext('2d');
+    if (reliabilityChart) reliabilityChart.destroy();
+    reliabilityChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [
+          {
+            label: 'Perfect calibration',
+            data: diagonal,
+            borderColor: 'rgba(138,135,153,0.4)',
+            borderDash: [4, 4],
+            borderWidth: 1,
+            pointRadius: 0,
+            fill: false,
+          },
+          {
+            label: 'SABLE',
+            data: actual,
+            borderColor: '#7f77dd',
+            backgroundColor: 'rgba(127,119,221,0.12)',
+            borderWidth: 2,
+            pointRadius: 4,
+            pointBackgroundColor: '#7f77dd',
+            fill: true,
+            tension: 0.3,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: { title: { display: true, text: 'Predicted probability', color: '#8a8799', font: { size: 10 } },
+               grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#8a8799', font: { size: 10 } } },
+          y: { title: { display: true, text: 'Observed frequency', color: '#8a8799', font: { size: 10 } },
+               grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#8a8799', font: { size: 10 } },
+               min: 0, max: 1 },
+        },
+        plugins: { legend: { labels: { color: '#8a8799', font: { size: 10 }, boxWidth: 12 } } },
+      },
+    });
+  } catch(e) {
+    status.textContent = e.message.includes('422') ? 'need ≥10 predictions' : 'unavailable';
+    document.getElementById('reliability-chart').style.display = 'none';
+  }
+}
+
+// ── Domain breakdown ─────────────────────────────────────────────────────────
+async function loadDomains() {
+  try {
+    const d = await apiFetch('/domains');
+    const domains = d.domains;
+    if (!domains.length) {
+      document.getElementById('domain-content').innerHTML = '<div class="loading">No resolved predictions yet</div>';
+      return;
+    }
+    const rows = domains.map(d => `
+      <tr>
+        <td>${d.domain.replace(/_/g,' ')}</td>
+        <td>${d.n}</td>
+        <td class="${colourBrier(d.brier)}">${fmt(d.brier)}</td>
+        <td>${fmt(d.ece)}</td>
+        <td class="${d.overconfidence > 0.05 ? 'bad' : d.overconfidence < -0.05 ? 'warn' : 'good'}">${(d.overconfidence >= 0 ? '+' : '') + fmt(d.overconfidence)}</td>
+        <td class="${d.directional_acc > 0.55 ? 'good' : 'warn'}">${(d.directional_acc * 100).toFixed(1)}%</td>
+        <td><span class="flag ${flagClass(d.flag)}">${d.flag}</span></td>
+      </tr>`).join('');
+    document.getElementById('domain-content').innerHTML = `
+      <table>
+        <thead><tr><th>Domain</th><th>N</th><th>Brier</th><th>ECE</th><th>Overconf</th><th>Dir Acc</th><th>Flag</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>`;
+  } catch(e) {
+    document.getElementById('domain-content').innerHTML = `<div class="error">${e.message}</div>`;
+  }
+}
+
+// ── Edge drift ────────────────────────────────────────────────────────────────
+async function loadDrift() {
+  try {
+    const d = await apiFetch('/drift');
+    const drift = d.drift;
+    if (!drift.length) {
+      document.getElementById('drift-content').innerHTML = '<div class="loading">Insufficient data for drift analysis (need 90d history)</div>';
+      return;
+    }
+    const rows = drift.map(r => `
+      <tr>
+        <td>${r.domain.replace(/_/g,' ')}</td>
+        <td>${fmt(r.window_30d, 4)}</td>
+        <td>${fmt(r.window_90d, 4)}</td>
+        <td>${fmt(r.ratio, 3)}</td>
+        <td class="${r.drift_direction === 'INCREASING' ? 'good' : r.drift_direction === 'DECAYING' ? 'bad' : ''}">${r.drift_direction}</td>
+        <td>${r.alert ? '<span class="flag flag-over">ALERT</span>' : '<span class="flag flag-ok">OK</span>'}</td>
+      </tr>`).join('');
+    document.getElementById('drift-content').innerHTML = `
+      <table>
+        <thead><tr><th>Domain</th><th>Edge 30d</th><th>Edge 90d</th><th>Ratio</th><th>Direction</th><th>Alert</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>`;
+  } catch(e) {
+    document.getElementById('drift-content').innerHTML = `<div class="error">${e.message}</div>`;
+  }
+}
+
+// ── Credibility protocol (evidence ticker + CLV) ─────────────────────────────
+async function loadCredibility() {
+  try {
+    const d = await apiFetch('/credibility');
+    const t = d.evidence_ticker?.overall;
+    if (t) {
+      const odds = t.evidence_odds;
+      const oddsEl = document.getElementById('evidence-odds');
+      oddsEl.textContent = odds >= 1000 ? odds.toExponential(1) : odds.toFixed(1) + '×';
+      oddsEl.className = 'metric-value ' + (odds >= 20 ? 'good' : odds >= 5 ? 'warn' : 'purple');
+      const pEl = document.getElementById('anytime-p');
+      pEl.textContent = t.anytime_p < 0.001 ? t.anytime_p.toExponential(1) : t.anytime_p.toFixed(4);
+      pEl.className = 'metric-value ' + (t.anytime_p <= 0.05 ? 'good' : 'warn');
+    }
+    const clv48 = d.clv?.['t+48h'];
+    const winEl = document.getElementById('clv-win');
+    if (clv48 && clv48.win_rate != null) {
+      winEl.textContent = (clv48.win_rate * 100).toFixed(1) + '%';
+      winEl.className = 'metric-value ' + (clv48.win_rate > 0.55 ? 'good' : 'warn');
+      document.getElementById('clv-sub').textContent =
+        `n=${clv48.n_market_moved} moved · sign test p=${clv48.sign_test_p}`;
+    } else {
+      winEl.textContent = 'n/a';
+    }
+
+    // CLV panel table
+    const labels = Object.keys(d.clv || {});
+    if (labels.length) {
+      const rows = labels.map(l => {
+        const c = d.clv[l];
+        return `<tr><td>${l}</td><td>${c.n ?? 0}</td><td>${c.n_market_moved ?? '—'}</td>
+          <td>${c.mean_clv_logodds != null ? fmt(c.mean_clv_logodds, 4) : '—'}</td>
+          <td class="${c.win_rate > 0.55 ? 'good' : ''}">${c.win_rate != null ? (c.win_rate*100).toFixed(1)+'%' : '—'}</td>
+          <td>${c.sign_test_p != null ? c.sign_test_p : '—'}</td></tr>`;
+      }).join('');
+      document.getElementById('clv-content').innerHTML = `
+        <table><thead><tr><th>Snapshot</th><th>N</th><th>Moved</th><th>Mean CLV</th><th>Win Rate</th><th>Sign p</th></tr></thead>
+        <tbody>${rows}</tbody></table>`;
+    } else {
+      document.getElementById('clv-content').innerHTML =
+        '<div class="loading">No price snapshots captured yet</div>';
+    }
+  } catch(e) {
+    document.getElementById('clv-content').innerHTML = `<div class="error">${e.message}</div>`;
+  }
+}
+
+// ── Ledger ───────────────────────────────────────────────────────────────────
+async function loadLedger() {
+  try {
+    const v = await apiFetch('/ledger/verify');
+    const s = document.getElementById('ledger-status');
+    s.textContent = v.ok ? 'VERIFIED' : 'BROKEN';
+    s.className = 'metric-value ' + (v.ok ? 'good' : 'bad');
+    document.getElementById('ledger-head').textContent =
+      `${v.length} events · head ${v.head.slice(0, 12)}…`;
+    document.getElementById('chain-verdict').textContent =
+      v.ok ? `chain ok · ${v.length} events` : `TAMPERED at seq ${v.first_bad_seq}`;
+    document.getElementById('chain-verdict').className = v.ok ? 'good' : 'error';
+
+    const ev = await apiFetch('/ledger/events?limit=8');
+    const rows = ev.events.map(e => {
+      const p = e.payload || {};
+      const what = p.contract_id || p.mission || p.target_id || p.msg || '';
+      return `<tr><td>#${e.seq}</td><td style="text-align:left;padding-left:12px"><span class="flag ${
+        e.event_type === 'FORECAST' ? 'flag-ok' : e.event_type === 'RESOLUTION' ? 'flag-low' : 'flag-thin'
+      }">${e.event_type}</span></td><td style="text-align:left">${what}</td>
+      <td>${e.row_hash.slice(0, 10)}…</td></tr>`;
+    }).join('');
+    document.getElementById('ledger-content').innerHTML = `
+      <table><thead><tr><th>Seq</th><th style="text-align:left;padding-left:12px">Type</th><th style="text-align:left">Subject</th><th>Hash</th></tr></thead>
+      <tbody>${rows}</tbody></table>`;
+  } catch(e) {
+    document.getElementById('ledger-content').innerHTML = `<div class="error">${e.message}</div>`;
+  }
+}
+
+async function loadAll() {
+  await Promise.all([loadMetrics(), loadReliability(), loadDomains(), loadDrift(),
+                     loadCredibility(), loadLedger()]);
+}
+
+// Auto-refresh every 60 seconds
+loadAll();
+setInterval(loadAll, 60000);
+</script>
+</body>
+</html>

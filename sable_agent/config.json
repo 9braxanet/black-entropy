@@ -1,0 +1,4 @@
+{
+  "model": "qwen3:8b",
+  "notes": "Model changes are visible in every WorkProduct/AUDIT fingerprint. Create a file named HALT in this directory to stop all agent runs."
+}

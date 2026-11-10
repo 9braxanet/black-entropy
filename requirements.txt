@@ -1,0 +1,35 @@
+# Black Entropy — Calibration Engine + SABLE
+# Full dependency manifest
+
+# ── Core scientific stack ─────────────────────────────────────────────────────
+numpy>=1.26.0
+scipy>=1.11.0
+scikit-learn>=1.3.0
+
+# ── Data & storage ────────────────────────────────────────────────────────────
+sqlalchemy>=2.0.0
+requests>=2.31.0
+
+# ── API server (calibration engine) ──────────────────────────────────────────
+fastapi>=0.104.0
+uvicorn[standard]>=0.24.0
+pydantic>=2.0.0
+
+# ── Optional: NLP embeddings (SABLE news sentiment; code degrades gracefully
+#    without it — uncomment to enable, pulls in torch ~2GB) ──────────────────
+# sentence-transformers>=2.2.2
+
+# ── Scheduling (SABLE run loop) ───────────────────────────────────────────────
+apscheduler>=3.10.0
+
+# ── Optional: cross-asset correlation signals (code degrades gracefully) ─────
+# yfinance>=0.2.40
+
+# ── Testing ───────────────────────────────────────────────────────────────────
+pytest>=7.4.0
+pytest-cov>=4.1.0
+httpx>=0.27.0          # required by fastapi.testclient
+
+# ── Optional: visualisation (dashboard) ──────────────────────────────────────
+# matplotlib>=3.8.0
+# plotly>=5.18.0

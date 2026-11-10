@@ -1,0 +1,33 @@
+# Environments & caches
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+
+# Runtime state — never commit data, databases, or track-record artifacts
+calibration_engine/data/*.db
+calibration_engine/data/*.db-wal
+calibration_engine/data/*.db-shm
+calibration_engine/data/queues/
+calibration_engine/data/agent_transcripts/
+calibration_engine/data/*.jsonl
+calibration_engine/data/*.json
+!calibration_engine/data/__init__.py
+sable/data/world_state.json
+sable/data/*.db
+sable/data/metaculus.db
+sable/data/circuit_state.json
+sable/data/drift_history.jsonl
+logs/
+
+# Local secrets & per-user settings (ship the .example instead)
+sable/config.json
+.claude/settings.local.json
+
+# Agent kill switch
+sable_agent/HALT
+
+# Sandbox mini-stack runtime data
+simple_edge/data/
+lean_predictor/*.db
