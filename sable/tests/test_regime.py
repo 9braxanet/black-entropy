@@ -13,6 +13,13 @@ from ..regime.classifier import RegimeClassifier, RegimeState, RegimeResult
 
 class TestRegimeClassifier:
 
+    @pytest.fixture(autouse=True)
+    def _isolated_model_path(self, monkeypatch, tmp_path):
+        # fit() auto-saves to MODEL_PATH; without this, every test run would
+        # overwrite the real sable/data/gmm_params.json with synthetic params.
+        import sable.regime.classifier as clf_module
+        monkeypatch.setattr(clf_module, "MODEL_PATH", tmp_path / "gmm_params.json")
+
     def _make_classifier(self) -> RegimeClassifier:
         """Returns a fitted classifier on synthetic data."""
         clf = RegimeClassifier()
