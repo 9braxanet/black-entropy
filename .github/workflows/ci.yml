@@ -24,3 +24,24 @@ jobs:
         run: python main.py all
       - name: Ledger must verify
         run: python main.py verify
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t black-entropy .
+      - name: Suite passes inside the container
+        run: docker run --rm black-entropy test
+
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Editable install resolves
+        run: pip install -e .
+      - name: Entry point exists
+        run: black-entropy --help

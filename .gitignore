@@ -5,6 +5,11 @@ __pycache__/
 .pytest_cache/
 .DS_Store
 
+# Packaging build artifacts
+*.egg-info/
+build/
+dist/
+
 # Runtime state — never commit data, databases, or track-record artifacts
 calibration_engine/data/*.db
 calibration_engine/data/*.db-wal
@@ -15,6 +20,7 @@ calibration_engine/data/*.jsonl
 calibration_engine/data/*.json
 !calibration_engine/data/__init__.py
 sable/data/world_state.json
+sable/data/gmm_params.json
 sable/data/*.db
 sable/data/metaculus.db
 sable/data/circuit_state.json

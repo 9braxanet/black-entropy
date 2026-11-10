@@ -95,8 +95,11 @@ def cmd_test() -> int:
 
 
 def cmd_serve() -> int:
+    import os
     import uvicorn
-    uvicorn.run("calibration_engine.api.server:app", host="127.0.0.1", port=8100)
+    # Default binds loopback only; containers set BLACK_ENTROPY_HOST=0.0.0.0.
+    host = os.environ.get("BLACK_ENTROPY_HOST", "127.0.0.1")
+    uvicorn.run("calibration_engine.api.server:app", host=host, port=8100)
     return 0
 
 

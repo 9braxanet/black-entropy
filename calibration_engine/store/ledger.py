@@ -3,7 +3,8 @@ calibration_engine/store/ledger.py
 Append-only hash-chained event ledger.
 
 Every forecast and resolution is an immutable event:
-    row_hash = SHA256(prev_hash || event_type || t_appended || canonical(payload))
+    row_hash = SHA256(prev_hash + "\n" + event_type + "\n" + t_appended + "\n" + canonical(payload))
+Format is frozen in docs/LEDGER_SPEC.md (with test vectors for independent verifiers).
 SQLite triggers block UPDATE/DELETE; the chain makes silent regeneration
 detectable; anchoring the head hash externally (git commit, OpenTimestamps)
 makes regeneration provable. verify_chain() recomputes every link.

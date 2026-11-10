@@ -241,7 +241,7 @@ Paper mode is the default; live mode is explicit opt-in (invariant #4).
 ## 12. Testing
 
 ```bash
-python main.py test        # 143 tests, ~3s
+python main.py test        # 159 tests, ~4s
 ```
 
 Highlights beyond unit coverage: a 300-simulation Ville false-positive

@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "black-entropy"
+version = "0.1.0"
+description = "Probability forecasts for real-world events, with a tamper-evident, cryptographically verifiable track record."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.11"
+keywords = ["forecasting", "calibration", "scoring-rules", "kalman-filter", "osint"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Information Analysis",
+]
+# Single source of truth for dependencies stays in requirements.txt.
+dynamic = ["dependencies"]
+
+[project.scripts]
+black-entropy = "main:main"
+
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }
+
+[tool.setuptools]
+py-modules = ["main", "sim_agent_impact"]
+
+[tool.setuptools.packages.find]
+include = ["calibration_engine*", "sable*", "sable_agent*"]
+
+[tool.pytest.ini_options]
+testpaths = ["calibration_engine/tests", "sable/tests", "sable_agent/tests"]

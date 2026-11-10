@@ -62,7 +62,14 @@ pip install -r requirements.txt
 
 python main.py demo     # dashboard with simulated history → http://localhost:8100
 python main.py all      # real pipeline: init → forecast cycle → score → verify chain
-python main.py test     # 159-test suite (~3s)
+python main.py test     # 159-test suite (~4s)
+```
+
+No Python? Docker works too — this builds the image and opens the same demo
+dashboard on http://localhost:8100:
+
+```bash
+docker build -t black-entropy . && docker run --rm -p 8100:8100 black-entropy
 ```
 
 `main.py demo` is the fastest way to *see* it: a dark-mode dashboard showing
@@ -90,6 +97,7 @@ Full detail, module by module: **[TECH_STACK.md](TECH_STACK.md)**.
 
 | More docs | |
 |---|---|
+| [docs/LEDGER_SPEC.md](docs/LEDGER_SPEC.md) | Frozen hash-chain format + test vectors, for independent verifiers |
 | [KNOWNS.md](KNOWNS.md) | Risk register + the integrity rules for published claims |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to contribute without breaking the invariants |
 | [docs/SEED_NOTES.md](docs/SEED_NOTES.md) | Original seed-stage design notes (historical) |
