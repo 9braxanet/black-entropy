@@ -3,11 +3,8 @@ sable/tests/test_regime.py
 Tests for RegimeClassifier — GMM-based regime detection.
 """
 from __future__ import annotations
-import json
 import numpy as np
 import pytest
-import tempfile
-from pathlib import Path
 from ..regime.classifier import RegimeClassifier, RegimeState, RegimeResult
 
 
@@ -48,7 +45,7 @@ class TestRegimeClassifier:
         assert 0.0 <= res.confidence <= 1.0
 
     def test_unknown_state_on_low_confidence(self):
-        """If max posterior < threshold, result should be UNKNOWN."""
+        """Ambiguous input: classify() runs and returns a sane confidence."""
         clf = self._make_classifier()
         # Uniform vector — ambiguous regime
         x = np.full(50, 0.5)
@@ -70,43 +67,22 @@ class TestRegimeClassifier:
         x_high_vix = np.full(50, 0.3); x_high_vix[2] = 0.90
         res_low  = clf.classify(x_low_vix)
         res_high = clf.classify(x_high_vix)
-        # High VIX → model should assign higher probability to risk-off cluster
-        risk_off_low  = res_low.probs.get(RegimeState.RISK_OFF.value, 0)
-        risk_off_high = res_high.probs.get(RegimeState.RISK_OFF.value, 0)
-        # Don't assert strictly — GMM labels are probabilistic
-        # Just check that classify runs without error on both
+        # GMM labels are probabilistic — just check classify runs on both
         assert res_low.state in RegimeState.__members__.values()
         assert res_high.state in RegimeState.__members__.values()
 
     def test_serialise_and_load_roundtrip(self):
-        with tempfile.TemporaryDirectory() as d:
-            import calibration_engine  # ensure path resolution works
-            from pathlib import Path
-            original_path = Path(__file__).parent.parent / "data" / "gmm_params.json"
-            tmp_path      = Path(d) / "gmm_params.json"
+        # MODEL_PATH is already isolated per-test by _isolated_model_path
+        clf1 = RegimeClassifier()
+        rng  = np.random.default_rng(42)
+        X    = rng.uniform(0, 1, (200, 50))
+        clf1.fit(X)
 
-            # Monkeypatch the path
-            import sable.regime.classifier as clf_module
-            original = clf_module.MODEL_PATH
-            clf_module.MODEL_PATH = tmp_path
+        clf2 = RegimeClassifier()          # new instance loads from file
+        clf2._load()
 
-            try:
-                clf1 = RegimeClassifier()
-                rng  = np.random.default_rng(42)
-                X    = rng.uniform(0, 1, (200, 50))
-                clf1.fit(X)
-
-                # New instance loads from file
-                clf2 = RegimeClassifier()
-                clf2._load()
-
-                # Both should classify the same input similarly
-                x   = rng.uniform(0, 1, 50)
-                r1  = clf1.classify(x)
-                r2  = clf2.classify(x)
-                assert r1.state == r2.state
-            finally:
-                clf_module.MODEL_PATH = original
+        x  = rng.uniform(0, 1, 50)
+        assert clf1.classify(x).state == clf2.classify(x).state
 
     def test_unfitted_returns_unknown(self, monkeypatch, tmp_path):
         # Point MODEL_PATH at an empty dir so classify() can't auto-load a

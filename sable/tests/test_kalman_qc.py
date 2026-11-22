@@ -6,7 +6,7 @@ Run: pytest sable/tests/test_kalman_qc.py -v
 import numpy as np
 import pytest
 from ..belief.kalman import (
-    KalmanBeliefUpdater, WorldState, QCResult, ADMIRALTY_TRUST,
+    KalmanBeliefUpdater, WorldState, ADMIRALTY_TRUST,
 )
 
 

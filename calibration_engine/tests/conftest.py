@@ -1,6 +1,6 @@
 """
 calibration_engine/tests/conftest.py
-Shared fixtures. `conn` gives every test module an isolated on-disk DB
+Shared fixtures. `conn` gives every test an isolated on-disk DB
 with the full schema applied — never the production database.
 """
 import pytest

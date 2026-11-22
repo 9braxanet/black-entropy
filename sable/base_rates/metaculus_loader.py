@@ -182,7 +182,6 @@ def get_base_rate(
     Falls back to overall rate if category has < min_n questions.
     """
     q = "SELECT AVG(resolved) as rate, COUNT(*) as n FROM metaculus_questions WHERE resolved IS NOT NULL"
-    params: list = []
 
     if category:
         cat_row = conn.execute(

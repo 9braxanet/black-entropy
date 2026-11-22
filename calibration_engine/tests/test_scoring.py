@@ -6,9 +6,8 @@ Run: pytest calibration_engine/tests/ -v
 import numpy as np
 import pytest
 from ..scoring.metrics import (
-    brier_score, log_score, expected_calibration_error,
-    murphy_decompose, reliability_diagram, edge_stats,
-    overconfidence_index,
+    brier_score, expected_calibration_error, murphy_decompose,
+    reliability_diagram, edge_stats,
 )
 
 
@@ -127,7 +126,7 @@ class TestEdgeStats:
 
 
 class TestPlattScaler:
-    def test_identity_on_calibrated_data(self):
+    def test_platt_improves_compressed_forecasts(self):
         from ..feedback.recalibrator import fit_platt, apply_platt
         rng = np.random.default_rng(99)
         true_p = rng.uniform(0.1, 0.9, 300)

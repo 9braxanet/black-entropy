@@ -4,7 +4,7 @@ Standard-library HTTP only (urllib). No API keys required for these endpoints.
 
 Quick reference:
 - Metaculus public API:   https://www.metaculus.com/api2/questions/{id}/
-- Manifold public API:    https://api.manifold.markets/v0/market/{slug}
+- Manifold public API:    https://api.manifold.markets/v0/slug/{slug}
 - Kalshi public API:      https://api.elections.kalshi.com/trade-api/v2/markets/{ticker}
 """
 

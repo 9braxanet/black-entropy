@@ -16,7 +16,7 @@ import json
 import time
 import uuid
 import logging
-from dataclasses import dataclass, field, asdict
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
@@ -27,13 +27,6 @@ from . import gates
 log = logging.getLogger(__name__)
 
 TRANSCRIPT_DIR = Path(__file__).parent.parent / "calibration_engine" / "data" / "agent_transcripts"
-
-
-@dataclass
-class Citation:
-    url:          str
-    quote:        str
-    content_hash: str
 
 
 @dataclass
@@ -233,10 +226,9 @@ def run_mission(mission_name: str, inputs: dict, backend=None) -> WorkProduct:
     """Convenience entry: default Ollama backend from config."""
     m = MISSIONS[mission_name]
     if backend is None:
-        import json as _json
         from .model import OllamaBackend
         cfg_path = Path(__file__).parent / "config.json"
-        cfg      = _json.loads(cfg_path.read_text()) if cfg_path.exists() else {}
+        cfg      = json.loads(cfg_path.read_text()) if cfg_path.exists() else {}
         backend  = OllamaBackend(cfg.get("model", "qwen3:8b"))
     halt = Path(__file__).parent / "HALT"
     return AgentRuntime(backend, m, halt_flag=halt).run(inputs)

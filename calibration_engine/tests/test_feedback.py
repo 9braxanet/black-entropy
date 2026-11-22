@@ -3,7 +3,6 @@ calibration_engine/tests/test_feedback.py
 Tests for Platt scaling, DomainWeightManager, and FeedbackBus.
 """
 from __future__ import annotations
-import json
 import numpy as np
 import pytest
 import tempfile

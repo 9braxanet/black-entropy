@@ -6,7 +6,7 @@
 CREATE TABLE IF NOT EXISTS predictions (
     id              TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
     contract_id     TEXT NOT NULL,
-    venue           TEXT NOT NULL,          -- 'manifold' | 'kalshi' | 'polymarket'
+    venue           TEXT NOT NULL,          -- 'manifold' | 'kalshi' | 'internal'
     event_type      TEXT NOT NULL,          -- taxonomy label
     p_sable         REAL NOT NULL,          -- SABLE forecast [0,1]
     ci_lo           REAL,                   -- 90% credible interval low

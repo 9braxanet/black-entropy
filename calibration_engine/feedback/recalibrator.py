@@ -25,8 +25,8 @@ class PlattParams:
 def fit_platt(p_raw: np.ndarray, outcomes: np.ndarray) -> PlattParams:
     """
     Fits sigmoid: P(y=1) = 1 / (1 + exp(-(a * logit(p) + b)))
-    Requires scikit-learn. Returns PlattParams(a, b, n_fit).
-    Min 20 samples; returns identity params if insufficient data.
+    Returns PlattParams(a, b, n_fit). Falls back to identity params
+    when scikit-learn is unavailable or n < 20.
     """
     if len(p_raw) < 20:
         return PlattParams(a=1.0, b=0.0, n_fit=len(p_raw))

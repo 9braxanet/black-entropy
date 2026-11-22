@@ -3,19 +3,17 @@ calibration_engine/tests/test_analysis.py
 Tests for domain breakdown, edge drift detection, and DomainReport flags.
 """
 from __future__ import annotations
-import sqlite3
 import numpy as np
 import pytest
 from datetime import datetime, timezone, timedelta
-from ..store.db import get_conn, insert_prediction, resolve_prediction, PredictionRecord
 from ..analysis.analyzer import (
-    full_domain_breakdown, detect_edge_drift, analyse_domain, DomainReport,
+    full_domain_breakdown, detect_edge_drift, analyse_domain,
 )
 
 
 @pytest.fixture
 def conn():
-    """In-memory database with known test data."""
+    """Empty in-memory database with schema applied."""
     import sqlite3
     from pathlib import Path
     schema = (Path(__file__).parent.parent / "store" / "schema.sql").read_text()
@@ -42,7 +40,6 @@ def _insert_resolved(conn, event_type, p_sable, p_market, outcome, days_ago=1):
 class TestAnalyseDomain:
 
     def test_thin_flag_below_5_rows(self, conn):
-        rows = conn.execute("SELECT * FROM resolved").fetchall()
         # Insert only 3
         for i in range(3):
             _insert_resolved(conn, "fed_rate_decision", 0.5 + i*0.1, 0.4, i % 2)

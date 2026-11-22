@@ -115,7 +115,7 @@ class WorldStateLikelihoodEstimator:
         deviations = [v - 0.5 for v in vals]
         mean_dev   = float(np.mean(deviations)) if deviations else 0.0
 
-        # Convert deviation to likelihood ratio: smooth sigmoid
+        # Convert deviation to likelihood ratio: exponential (log-linear in deviation)
         lr_base = float(np.exp(mean_dev * 2.0))
 
         # Apply regime multiplier

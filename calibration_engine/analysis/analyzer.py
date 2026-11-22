@@ -11,7 +11,6 @@ from typing import Optional
 from ..scoring.metrics import (
     brier_score, log_score, expected_calibration_error,
     murphy_decompose, overconfidence_index, edge_stats,
-    reliability_diagram,
 )
 
 

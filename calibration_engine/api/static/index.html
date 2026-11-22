@@ -89,7 +89,7 @@
   <div class="metric">
     <div class="metric-label">Brier Score</div>
     <div class="metric-value good" id="brier">—</div>
-    <div class="metric-sub">lower is better · random = 0.25</div>
+    <div class="metric-sub">lower is better · constant 0.5 = 0.25</div>
   </div>
   <div class="metric">
     <div class="metric-label">ECE</div>
@@ -267,7 +267,7 @@ async function loadMetrics() {
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
           <div><span style="color:var(--muted);font-size:10px">Mean Edge</span><div style="font-size:16px;font-weight:700;margin-top:4px">${fmt(e.mean_edge, 4)}</div></div>
           <div><span style="color:var(--muted);font-size:10px">Mean |Edge|</span><div style="font-size:16px;font-weight:700;margin-top:4px">${fmt(e.mean_abs_edge, 4)}</div></div>
-          <div><span style="color:var(--muted);font-size:10px">Correct when edge > 4%</span><div style="font-size:16px;font-weight:700;margin-top:4px">${e.n_trades_above_4pct ?? '—'} trades</div></div>
+          <div><span style="color:var(--muted);font-size:10px">Trades with |edge| > 4%</span><div style="font-size:16px;font-weight:700;margin-top:4px">${e.n_trades_above_4pct ?? '—'} trades</div></div>
           <div><span style="color:var(--muted);font-size:10px">Edge when correct</span><div style="font-size:16px;font-weight:700;color:var(--good);margin-top:4px">${fmt(e.mean_edge_when_correct, 4)}</div></div>
         </div>`;
     }
@@ -389,8 +389,8 @@ async function loadDrift() {
         <td>${r.domain.replace(/_/g,' ')}</td>
         <td>${fmt(r.window_30d, 4)}</td>
         <td>${fmt(r.window_90d, 4)}</td>
-        <td>${fmt(r.ratio, 3)}</td>
-        <td class="${r.drift_direction === 'INCREASING' ? 'good' : r.drift_direction === 'DECAYING' ? 'bad' : ''}">${r.drift_direction}</td>
+        <td>${fmt(r.window_90d ? r.window_30d / r.window_90d : null, 3)}</td>
+        <td class="${r.drift_direction === 'INCREASING' ? 'good' : r.drift_direction === 'DECREASING' ? 'bad' : ''}">${r.drift_direction}</td>
         <td>${r.alert ? '<span class="flag flag-over">ALERT</span>' : '<span class="flag flag-ok">OK</span>'}</td>
       </tr>`).join('');
     document.getElementById('drift-content').innerHTML = `

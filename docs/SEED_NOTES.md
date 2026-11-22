@@ -1,6 +1,11 @@
 # Black Entropy — Calibration Engine + SABLE
 ## Seed implementation — technical reference
 
+> **Historical document.** This is the original seed-stage plan, kept for
+> provenance. Module layout, commands, and thresholds have since evolved —
+> for current instructions see [README.md](../README.md) and
+> [TECH_STACK.md](../TECH_STACK.md).
+
 ---
 
 ## Repository layout

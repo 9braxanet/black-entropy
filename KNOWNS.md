@@ -11,7 +11,7 @@ Working risk register for the pivot. Every entry either has a code guard
 |---|---|
 | Weekly forecasts on the same index are serially correlated; nominal n overstates evidence | `effective_sample_size()` in `scoring/metrics.py`; `credibility_report()` publishes `n_effective` next to `n` — always quote the adjusted number |
 | Peeking at accumulating results invalidates fixed-N p-values | The e-value ticker (`scoring/sequential.py`) is anytime-valid by construction (Ville's inequality); no fixed-N claims anywhere in the protocol |
-| The e-process is only valid if forecasts are committed before outcomes are knowable | Enforced by append-only ledger (build next); until then, `t_forecast` timestamps + the immutability invariant |
+| The e-process is only valid if forecasts are committed before outcomes are knowable | Enforced by the append-only hash-chained ledger (`store/ledger.py`, format frozen in `docs/LEDGER_SPEC.md`); `main.py verify` recomputes every link |
 | CLV is only meaningful when the market actually moved | `clv_stats()` excludes static markets from the win rate (`n_market_moved` reported separately) |
 | One confidently-wrong forecast can crater a raw likelihood-ratio e-process | `hedge` parameter on `EValueTicker` — pre-register it, never change mid-stream |
 | Thin markets (Manifold) produce noisy CLV | CLV reported per venue via `clv_pairs` view; weight or exclude thin venues in published claims |

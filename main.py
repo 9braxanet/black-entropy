@@ -19,7 +19,7 @@ Run everything from here:
 
 `all` is the daily driver: one command runs a full pass and prints the
 state of the track record. Everything is offline-safe — missing API keys
-degrade to warnings, never crashes.
+degrade to warnings, never a crash.
 """
 from __future__ import annotations
 import argparse

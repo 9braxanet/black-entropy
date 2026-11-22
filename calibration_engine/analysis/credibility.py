@@ -15,7 +15,6 @@ Combines:
 from __future__ import annotations
 import json
 import numpy as np
-from typing import Optional
 
 from ..store.db import (
     fetch_resolved, fetch_clv_pairs, fetch_resolved_quantile, resolved_arrays,

@@ -12,10 +12,10 @@ from ..scoring.metrics import (
 )
 from ..scoring.sequential import EValueTicker, TickerBook
 from ..store.db import (
-    get_conn, insert_prediction, PredictionRecord,
-    insert_price_snapshot, fetch_clv_pairs,
-    insert_quantile_forecast, resolve_quantile_forecast,
-    fetch_resolved_quantile, QuantileForecastRecord,
+    insert_prediction, PredictionRecord, insert_price_snapshot,
+    fetch_clv_pairs, insert_quantile_forecast,
+    resolve_quantile_forecast, fetch_resolved_quantile,
+    QuantileForecastRecord,
 )
 
 
@@ -202,7 +202,7 @@ class TestSnapshots:
         from datetime import datetime, timedelta, timezone
         from ..ingest import price_snapshots as ps
         t0 = datetime.now(timezone.utc) - timedelta(days=10)
-        pid = self._insert(conn, t0.isoformat())
+        self._insert(conn, t0.isoformat())
 
         monkeypatch.setattr(
             ps, "fetch_manifold_market",

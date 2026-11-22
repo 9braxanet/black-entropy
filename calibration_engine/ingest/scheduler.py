@@ -5,6 +5,7 @@ APScheduler wrapper that keeps both systems running autonomously.
 Jobs:
   - Every 30 min:  ResolutionWatcher.watch()   — checks for resolved contracts
   - Every 60 min:  ContractSeeder.refresh()    — updates p_market, adds new contracts
+  - Every 60 min:  SnapshotWatcher.snapshot()  — T+48h / T+7d CLV price captures
   - Daily 06:00:   sable/run.py cycle           — full SABLE prediction cycle
   - Daily 08:00:   recalibrate all domains      — Platt + domain weight update
   - Weekly Mon:    ContractSeeder.seed()        — full re-seed from Manifold
@@ -15,7 +16,6 @@ Run:
 Logs to: calibration_engine/data/scheduler.log
 """
 from __future__ import annotations
-import json
 import logging
 import sys
 from datetime import datetime, timezone

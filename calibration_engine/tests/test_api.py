@@ -6,7 +6,6 @@ Run: pytest calibration_engine/tests/test_api.py -v
 Requires: pip install httpx fastapi
 """
 from __future__ import annotations
-import json
 import numpy as np
 import pytest
 
@@ -15,15 +14,12 @@ pytest.importorskip("fastapi")
 pytest.importorskip("httpx")
 
 from fastapi.testclient import TestClient
-from pathlib import Path
-import tempfile
-import os
 
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     """
-    Creates a test client with an isolated in-memory database.
+    Creates a test client with an isolated temporary database.
     Patches the module-level _conn so each test gets a clean DB.
     """
     # Point DB to a temp file so tests don't pollute production data

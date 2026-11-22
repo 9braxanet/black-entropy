@@ -96,7 +96,6 @@ FRED_TO_SIGNAL: dict[str, str] = {
     "UNRATE":    "unemployment",
     "CPIAUCSL":  "cpi_yoy",
     "PPIACO":    "ppi_yoy",
-    "NAPM":      "ism_manufacturing",
     "RSXFS":     "retail_sales_mom",
     "HOUST":     "housing_starts",
     "INDPRO":    "industrial_production",
@@ -108,15 +107,24 @@ FRED_BOUNDS: dict[str, tuple[float, float]] = {
     "T10Y2Y":    (-3.0,  3.0),   # 10y2y spread
     "VIXCLS":    (10.0, 80.0),   # VIX
     "UNRATE":    (3.0,  15.0),   # Unemployment
-    "CPIAUCSL":  (-2.0,  10.0),  # CPI YoY
-    "PPIACO":    (-5.0,  15.0),  # PPI YoY
-    "NAPM":      (40.0,  65.0),  # ISM Manufacturing
-    "RSXFS":     (-5.0,  10.0),  # Retail Sales MoM
+    "CPIAUCSL":  (-2.0,  10.0),  # CPI YoY % (units=pc1)
+    "PPIACO":    (-5.0,  15.0),  # PPI YoY % (units=pc1)
+    "RSXFS":     (-5.0,  10.0),  # Retail Sales MoM % (units=pch)
     "HOUST":     (500.0, 1800.0),# Housing Starts (thousands)
-    "INDPRO":    (-15.0,  10.0), # Industrial Production YoY
+    "INDPRO":    (-15.0,  10.0), # Industrial Production YoY % (units=pc1)
 }
 
 FRED_SERIES = list(FRED_BOUNDS.keys())
+
+# FRED observation transform per series. pc1 = % change vs year ago,
+# pch = % change from previous observation. Without these, the YoY/MoM
+# signals above would be normalising raw index levels (pinned at 1.0).
+FRED_UNITS: dict[str, str] = {
+    "CPIAUCSL": "pc1",
+    "PPIACO":   "pc1",
+    "RSXFS":    "pch",
+    "INDPRO":   "pc1",
+}
 
 
 def _normalise(value: float, lo: float, hi: float) -> float:
@@ -132,6 +140,7 @@ def fetch_fred_signal(series_id: str, api_key: str = FRED_KEY) -> Optional[Signa
             "series_id":      series_id,
             "api_key":        api_key,
             "file_type":      "json",
+            "units":          FRED_UNITS.get(series_id, "lin"),
             "sort_order":     "desc",
             "limit":          1,
         }, timeout=10)

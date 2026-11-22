@@ -4,7 +4,6 @@ Keyword-based event type classifier.
 Maps free-text question descriptions to the 8 canonical event types.
 """
 from __future__ import annotations
-import re
 from enum import Enum
 
 
@@ -44,7 +43,7 @@ _RULES: list[tuple[list[str], EventType]] = [
 
     # Regulatory
     (["sec", "ftc", "antitrust", "finma", "fca", "regulation", "enforcement",
-      "fine", "lawsuit", "lawsuit", "court ruling", "legislation", "ban"],
+      "fine", "lawsuit", "court ruling", "legislation", "ban"],
      EventType.REGULATORY_ACTION),
 
     # Corporate earnings

@@ -17,7 +17,6 @@ import logging
 import numpy as np
 from dataclasses import dataclass, field
 from typing import Optional
-import json
 
 log = logging.getLogger(__name__)
 

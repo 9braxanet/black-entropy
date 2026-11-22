@@ -6,11 +6,8 @@ Polls Manifold Markets (free, no auth) and Kalshi (API key) for:
 """
 from __future__ import annotations
 import time
-import json
 import logging
 import requests
-from datetime import datetime, timezone
-from pathlib import Path
 from typing import Optional
 
 log = logging.getLogger(__name__)

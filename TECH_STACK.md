@@ -21,7 +21,7 @@
 7. [The ledger](#7-the-ledger)
 8. [HTTP API](#8-http-api)
 9. [Dashboard](#9-dashboard)
-10. [SABLE agent (designed)](#10-sable-agent-designed)
+10. [SABLE agent](#10-sable-agent-sable_agent)
 11. [Configuration](#11-configuration)
 12. [Testing](#12-testing)
 13. [Operations](#13-operations)
@@ -32,7 +32,7 @@
 ## 1. System overview
 
 ```
-main.py ──────────────── one entry point, nine commands
+main.py ──────────────── one entry point, twelve commands
    │
    ▼
 sable/                    "the forecaster" — strategic belief engine
@@ -70,10 +70,13 @@ python main.py all      # real pipeline: init → cycle → watch → report →
 | `python main.py watch` | resolution + CLV-snapshot pass |
 | `python main.py report` | full credibility report (JSON) |
 | `python main.py verify` | recompute every ledger hash link (exit 1 on tamper) |
-| `python main.py test` | run all 143 tests |
+| `python main.py test` | run all 159 tests |
 | `python main.py serve` | API + dashboard on `:8100` |
 | `python main.py demo` | same, on an isolated seeded demo DB |
 | `python main.py scheduler` | autonomous mode — all jobs on cron |
+| `python main.py agent` | one agent mission (`agent <mission> key=value …`) |
+| `python main.py review` | triage the agent's human-review queues |
+| `python main.py all` | init → cycle → watch → report → verify |
 
 Optional environment: `FRED_API_KEY` (macro signals), `KALSHI_API_KEY`
 (venue polling), `BLACK_ENTROPY_DB` (point the stack at any DB file —
@@ -178,8 +181,11 @@ Append-only, hash-chained event log (`GENESIS | FORECAST | RESOLUTION |
 AUDIT | NOTE`):
 
 ```
-row_hash = SHA256(prev_hash ‖ event_type ‖ t_appended ‖ canonical_json(payload))
+row_hash = SHA256(prev_hash + "\n" + event_type + "\n" + t_appended + "\n" + canonical_json(payload))
 ```
+
+The byte-exact format (with test vectors for independent verifiers) is
+frozen in [`docs/LEDGER_SPEC.md`](docs/LEDGER_SPEC.md).
 
 - SQLite triggers block UPDATE/DELETE; `verify_chain()` recomputes every
   link and detects edits even if an attacker drops the triggers (tested).
@@ -187,8 +193,8 @@ row_hash = SHA256(prev_hash ‖ event_type ‖ t_appended ‖ canonical_json(pay
   OpenTimestamps) — backdating then requires forging third-party history.
 - **Commit-then-reveal**: `commitment(payload, salt)` lets paid forecasts
   stay private while remaining publicly verifiable after resolution.
-- Binary *and* quantile forecasts are chain-backed; agent runs will log
-  as `AUDIT` events (hash-pointer to full transcripts).
+- Binary *and* quantile forecasts are chain-backed; agent runs log as
+  `AUDIT` events (hash-pointer to full transcripts).
 
 ## 8. HTTP API
 
@@ -285,4 +291,5 @@ review (resolutions + queues) is the system's true operating tempo.
 **Related documents**: [`README.md`](README.md) — project entry point ·
 [`KNOWNS.md`](KNOWNS.md) — risk register & integrity rules ·
 [`CONTRIBUTING.md`](CONTRIBUTING.md) — contributor guide ·
+[`docs/LEDGER_SPEC.md`](docs/LEDGER_SPEC.md) — frozen hash-chain format ·
 [`docs/SEED_NOTES.md`](docs/SEED_NOTES.md) — original seed-stage notes.

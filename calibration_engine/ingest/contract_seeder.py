@@ -10,7 +10,6 @@ import logging
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional
 
 import requests
 
@@ -22,6 +21,11 @@ CONTRACTS_PATH   = Path(__file__).parent.parent.parent / "sable" / "data" / "con
 # ── Event type keyword mapping ────────────────────────────────────────────────
 
 KEYWORD_MAP: dict[str, list[str]] = {
+    # Maritime / supply-chain (primary vertical)
+    "chokepoint_closure":          ["Suez", "Hormuz", "Panama Canal", "Bab el-Mandeb", "strait", "canal blocked"],
+    "port_disruption":             ["port strike", "dockworkers", "port closure", "port congestion"],
+    "shipping_rates_shock":        ["freight rates", "container rates", "Baltic Dry", "tanker rates"],
+    # Macro / finance (the machinery is domain-agnostic)
     "fed_rate_decision":           ["Fed rate", "FOMC", "federal funds", "interest rate cut", "interest rate hike"],
     "economic_indicator_surprise": ["CPI", "inflation", "GDP", "unemployment rate", "NFP", "jobs report", "PCE"],
     "geopolitical_escalation":     ["war", "sanctions", "military", "conflict", "NATO", "invasion"],
@@ -253,39 +257,39 @@ class ContractSeeder:
 
 FALLBACK_CONTRACTS = [
     {
-        "contract_id": "will-the-fed-cut-rates-before-end-of-2025",
+        "contract_id": "suez-canal-7day-closure-2027",
         "venue":       "manifold",
-        "event_type":  "fed_rate_decision",
-        "p_market":    0.62,
-        "question":    "Will the Fed cut rates before end of 2025?",
+        "event_type":  "chokepoint_closure",
+        "p_market":    0.08,
+        "question":    "Will the Suez Canal be closed to transit for 7+ consecutive days in 2027?",
         "url":         "https://manifold.markets",
-        "close_time":  "2025-12-31T00:00:00Z",
+        "close_time":  "2027-12-31T00:00:00Z",
         "liquidity":   500.0,
         "traders":     85,
         "seeded_at":   datetime.now(timezone.utc).isoformat(),
         "fallback":    True,
     },
     {
-        "contract_id": "us-recession-2025",
+        "contract_id": "hormuz-transit-disruption-2027",
         "venue":       "manifold",
-        "event_type":  "macro_regime_shift",
-        "p_market":    0.28,
-        "question":    "Will the US enter a recession in 2025?",
+        "event_type":  "chokepoint_closure",
+        "p_market":    0.12,
+        "question":    "Will Strait of Hormuz tanker transits fall 25%+ below seasonal average in any month of 2027?",
         "url":         "https://manifold.markets",
-        "close_time":  "2025-12-31T00:00:00Z",
+        "close_time":  "2027-12-31T00:00:00Z",
         "liquidity":   800.0,
         "traders":     120,
         "seeded_at":   datetime.now(timezone.utc).isoformat(),
         "fallback":    True,
     },
     {
-        "contract_id": "cpi-above-3-percent-q3-2025",
+        "contract_id": "us-recession-2027",
         "venue":       "manifold",
-        "event_type":  "economic_indicator_surprise",
-        "p_market":    0.35,
-        "question":    "Will US CPI remain above 3% through Q3 2025?",
+        "event_type":  "macro_regime_shift",
+        "p_market":    0.25,
+        "question":    "Will the US enter a recession in 2027?",
         "url":         "https://manifold.markets",
-        "close_time":  "2025-09-30T00:00:00Z",
+        "close_time":  "2027-12-31T00:00:00Z",
         "liquidity":   300.0,
         "traders":     45,
         "seeded_at":   datetime.now(timezone.utc).isoformat(),
@@ -295,7 +299,7 @@ FALLBACK_CONTRACTS = [
 
 
 def seed_fallback(path: Path = CONTRACTS_PATH) -> None:
-    """Write fallback contracts when network is unavailable. Safe to overwrite."""
+    """Write fallback contracts when network is unavailable. No-op if the file already exists."""
     path.parent.mkdir(parents=True, exist_ok=True)
     if not path.exists():
         path.write_text(json.dumps(FALLBACK_CONTRACTS, indent=2))

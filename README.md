@@ -76,6 +76,8 @@ docker build -t black-entropy . && docker run --rm -p 8100:8100 black-entropy
 calibration curves, the evidence ticker ("1 in N odds this accuracy is luck"),
 and the live hash chain — on a seeded demo database, fully isolated from real data.
 
+![Black Entropy dashboard — score cards, evidence ticker, reliability diagram, per-domain breakdown, CLV, and the live verified ledger feed](docs/dashboard.png)
+
 Optional extras: `FRED_API_KEY` for live macro signals, `ollama pull qwen3:8b`
 for the agent (`python main.py agent market_scout question="…" event_type=…`),
 and the commented packages in `requirements.txt`. Copy

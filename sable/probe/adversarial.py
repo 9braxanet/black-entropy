@@ -7,7 +7,6 @@ from __future__ import annotations
 import numpy as np
 import logging
 from dataclasses import dataclass
-from typing import Optional
 from ..prediction.head import Forecast
 from ..belief.kalman import WorldState
 
@@ -21,7 +20,7 @@ class ProbeResult:
     anti_thesis_p:  float      # implied probability if thesis is wrong
     plausibility:   float      # [0,1] — how plausible is the anti-thesis?
     conviction_adj: float      # adjusted p_sable after considering anti-thesis
-    flag:           str        # 'HIGH_CONVICTION' | 'REVIEW' | 'LOW_CONVICTION'
+    flag:           str        # 'HIGH_CONVICTION' | 'REVIEW' | 'LOW_CONVICTION' | 'INSUFFICIENT_HISTORY'
 
 
 class AdversarialProbe:

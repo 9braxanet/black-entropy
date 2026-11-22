@@ -10,7 +10,6 @@ import logging
 from enum import Enum
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
 
 log = logging.getLogger(__name__)
 MODEL_PATH = Path(__file__).parent.parent / "data" / "gmm_params.json"
@@ -72,17 +71,14 @@ class RegimeClassifier:
         """
         Heuristic labelling based on key dimensions:
         - dim 2 (VIX): high = risk-off
-        - dim 0 (fed_funds_rate): high = tighter conditions
-        - dim 1 (10y2y_spread): negative = inversion = stress
+        - dim 1 (10y2y_spread): low (inverted) = stress
         """
         labels = []
         vix_dim    = 2
         spread_dim = 1
-        pcr_dim    = 10
         for mean in means:
             vix_norm    = mean[vix_dim]
             spread_norm = mean[spread_dim]
-            pcr_norm    = mean[pcr_dim] if len(mean) > pcr_dim else 0.5
 
             if vix_norm > 0.65 or spread_norm < 0.25:
                 labels.append(RegimeState.RISK_OFF)

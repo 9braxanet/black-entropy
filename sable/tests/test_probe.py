@@ -5,13 +5,12 @@ Tests for AdversarialProbe and DriftMonitor.
 from __future__ import annotations
 import numpy as np
 import pytest
-import tempfile
 import sqlite3
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
 
 from ..probe.adversarial import AdversarialProbe
-from ..probe.drift_monitor import DriftMonitor, DriftSnapshot
+from ..probe.drift_monitor import DriftMonitor
 from ..belief.kalman import WorldState
 from ..prediction.head import Forecast
 from ..regime.classifier import RegimeState
@@ -81,8 +80,8 @@ class TestAdversarialProbe:
         # Larger edge → lower plausibility for anti-thesis
         assert r_large.plausibility <= r_small.plausibility
 
-    def test_low_conviction_flag_on_high_plausibility(self):
-        """When anti-thesis plausibility is high, flag should be LOW_CONVICTION."""
+    def test_probe_runs_on_high_plausibility_antithesis(self):
+        """High-plausibility anti-thesis: probe returns a valid flag and plausibility."""
         probe = AdversarialProbe()
         probe._n_resolved = 500
         # Tiny edge + high uncertainty + low confidence → plausible anti-thesis
@@ -199,9 +198,10 @@ class TestDriftMonitor:
         log = tmp_path / "drift.jsonl"
         mon = DriftMonitor(db_path=db, log_path=log)
         mon.snapshot()
+        # snapshot() must not raise; the log may be absent/empty on thin data
         if log.exists():
-            lines = log.read_text().strip().splitlines()
-            assert len(lines) >= 0   # may be empty if data insufficient — just check no error
+            for line in log.read_text().strip().splitlines():
+                assert line.lstrip().startswith("{")   # JSONL records only
 
     def test_history_returns_list(self, tmp_path):
         log = tmp_path / "drift.jsonl"

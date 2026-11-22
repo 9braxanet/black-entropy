@@ -5,8 +5,7 @@ Kelly position sizing, circuit breaker, and trade decision logic.
 from __future__ import annotations
 import json
 import logging
-import sqlite3
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
@@ -56,7 +55,7 @@ class Decision:
     contract_id:  str
     action:       str         # 'BUY_YES' | 'BUY_NO' | 'NO_TRADE' | 'HALT'
     stake_pct:    float       # fraction of bankroll to deploy
-    stake_abs:    float       # absolute CHF amount at current bankroll
+    stake_abs:    float       # absolute amount at current bankroll (account currency)
     edge:         float       # p_sable - p_market
     kelly_f:      float       # raw Kelly fraction before capping
     reason:       str         # human-readable reason for NO_TRADE/HALT
@@ -71,11 +70,10 @@ class Decision:
 
 class CircuitBreaker:
     """
-    Monitors rolling drawdown. Halts trading if drawdown exceeds threshold.
+    Monitors peak-to-trough drawdown. Halts trading beyond the threshold.
     Requires manual reset (human-in-the-loop safety gate).
     """
     MAX_DRAWDOWN_PCT = 0.08    # 8% peak-to-trough triggers halt
-    REVIEW_WINDOW    = 20      # rolling window for P&L tracking
 
     def __init__(self):
         self._peak:   float = 1.0
@@ -132,7 +130,7 @@ class DecisionEngine:
     MIN_CONFIDENCE = 0.40    # minimum SABLE confidence to trade
     MAX_STAKE_PCT  = 0.04    # hard cap: never more than 4% of bankroll per contract
     MIN_STAKE_PCT  = 0.005   # minimum meaningful stake
-    KELLY_FRACTION = 0.25    # fractional Kelly — do not increase (invariant #5)
+    KELLY_FRACTION = 0.25    # fractional Kelly — do not increase (SEED_NOTES invariant #5)
 
     def __init__(
         self,

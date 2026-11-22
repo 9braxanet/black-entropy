@@ -5,10 +5,10 @@ Run: pytest sable/tests/ -v
 """
 import numpy as np
 import pytest
-from ..belief.kalman import KalmanBeliefUpdater, WorldState, SIGNAL_INDEX
+from ..belief.kalman import KalmanBeliefUpdater, WorldState
 from ..decision.engine import kelly_fraction, market_odds, DecisionEngine
 from ..prediction.head import PredictionHead, Forecast
-from ..regime.classifier import RegimeClassifier, RegimeState
+from ..regime.classifier import RegimeState
 
 
 # ── Kalman filter tests ───────────────────────────────────────────────────────

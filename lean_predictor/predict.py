@@ -24,6 +24,7 @@ Usage:
     python predict.py scan             # scan Manifold for research candidates
     python predict.py bet <id> <p>     # log a manual bet
     python predict.py resolve <id> <0|1>  # resolve outcome
+    python predict.py calibration          # calibration summary report
 
 Install:
     pip install requests scipy numpy
@@ -198,16 +199,16 @@ def brier_score(conn) -> tuple:
 def calibration_summary(conn):
     score, n = brier_score(conn)
     print(f"\n{'─'*50}")
-    print(f"CALIBRATION SUMMARY")
+    print("CALIBRATION SUMMARY")
     print(f"{'─'*50}")
     if score is None:
         print(f"  Resolved bets: {n} — need 5+ to compute Brier score")
-        print(f"  Run on Manifold play money first")
+        print("  Run on Manifold play money first")
     else:
         grade = "GREAT" if score < 0.15 else "GOOD" if score < 0.20 else "OK" if score < 0.25 else "STOP BETTING THIS DOMAIN"
         print(f"  Resolved bets:  {n}")
         print(f"  Brier score:    {score:.4f}  [{grade}]")
-        print(f"  < 0.15 = excellent  |  < 0.20 = good  |  > 0.25 = no edge")
+        print("  < 0.15 = excellent  |  < 0.20 = good  |  > 0.25 = no edge")
 
     open_bets = conn.execute(
         "SELECT * FROM bets WHERE outcome IS NULL ORDER BY timestamp DESC"
@@ -320,6 +321,7 @@ def main():
         print("  python predict.py scan                     — find edges on Manifold")
         print("  python predict.py bet <id> <your_p>       — log a bet")
         print("  python predict.py resolve <bet_id> <0|1>  — record outcome")
+        print("  python predict.py calibration              — calibration summary")
         return
 
     cmd = args[0].lower()
@@ -362,7 +364,7 @@ def main():
 
     else:
         print(f"Unknown command: {cmd}")
-        print("Usage: python predict.py [scan | bet <id> <p> | resolve <id> <0|1>]")
+        print("Usage: python predict.py [scan | bet <id> <p> | resolve <id> <0|1> | calibration]")
 
 if __name__ == "__main__":
     main()

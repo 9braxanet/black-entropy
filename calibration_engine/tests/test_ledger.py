@@ -7,7 +7,7 @@ import sqlite3
 import pytest
 
 from ..store.db import (
-    get_conn, insert_prediction, resolve_prediction, PredictionRecord,
+    insert_prediction, resolve_prediction, PredictionRecord,
 )
 from ..store.ledger import (
     append_event, head_hash, verify_chain, fetch_events,

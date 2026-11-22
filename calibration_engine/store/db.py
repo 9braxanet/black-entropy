@@ -1,6 +1,6 @@
 """
 calibration_engine/store/db.py
-Thin SQLite wrapper. Single connection pool for the whole process.
+Thin SQLite wrapper — get_conn() opens a connection with the schema applied.
 All writes to predictions/quantile_forecasts also append to the
 hash-chained ledger — the two land in one transaction.
 """
@@ -12,7 +12,7 @@ import uuid
 import numpy as np
 from pathlib import Path
 from datetime import datetime, timezone
-from dataclasses import dataclass, field, asdict
+from dataclasses import dataclass, field
 from typing import Optional
 
 from .ledger import append_event

@@ -11,16 +11,14 @@ import logging
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional
 
-import numpy as np
 
 from sable.belief.kalman import KalmanBeliefUpdater, WorldState, SIGNAL_INDEX, SIGNAL_NOISE, DEFAULT_NOISE
 from sable.signals.collectors import collect_macro_signals
 from sable.signals.correlation_scanner import CorrelationScanner
 from sable.regime.classifier import RegimeClassifier
-from sable.prediction.head import PredictionHead, EVENT_TYPES
-from sable.decision.engine import DecisionEngine, Decision
+from sable.prediction.head import PredictionHead
+from sable.decision.engine import DecisionEngine
 from sable.probe.adversarial import AdversarialProbe
 from calibration_engine.store.db import get_conn, insert_prediction, PredictionRecord
 
@@ -191,7 +189,6 @@ def run_cycle(config: dict) -> list[dict]:
         max_stake_pct  = config["max_stake_pct"],
         kelly_fraction = config["kelly_fraction"],
     )
-    _ = engine.circuit.is_open   # ensure loaded
     probe  = AdversarialProbe(CAL_DB if CAL_DB.exists() else None)
 
     # 7. Forecast + decide for each active contract.

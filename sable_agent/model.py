@@ -11,7 +11,7 @@ model swap is visible in the track record (open-weights reproducibility).
 from __future__ import annotations
 import json
 import logging
-from typing import Optional, Protocol
+from typing import Protocol
 
 import requests
 

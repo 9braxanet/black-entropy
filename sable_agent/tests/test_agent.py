@@ -8,7 +8,7 @@ import pytest
 
 from ..model import FakeBackend
 from ..missions import MISSIONS, Mission, Budget
-from ..runtime import AgentRuntime, TRANSCRIPT_DIR
+from ..runtime import AgentRuntime
 from .. import gates, tools, runtime as runtime_mod
 
 
@@ -110,7 +110,6 @@ class TestInjectionDefense:
         assert "hash-match" in wp.failure_reason
         assert gates.pending("resolutions_queue") == []          # nothing queued
         # the disallowed tool returned an error, it did not execute
-        disallowed = [t for t in backend.calls if "read_calibration" in json.dumps(t)]
         assert wp.n_tool_calls == 1                              # only the fetch ran
 
     def test_single_domain_citations_rejected(self, isolated, monkeypatch):

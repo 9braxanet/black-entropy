@@ -122,7 +122,7 @@ def search_markets(args: dict, ctx: "RunContext") -> dict:
 
 
 CALIBRATION_QUERIES = {
-    "open_past_target": """
+    "open_oldest": """
         SELECT contract_id, event_type, p_sable, t_forecast,
                json_extract(metadata, '$.question') AS question
         FROM predictions WHERE outcome IS NULL
@@ -186,7 +186,7 @@ TOOL_SPECS = {
     "fetch_url":        'fetch_url {"url": "https://…"} — fetch a page, returns text + content_hash',
     "search_web":       'search_web {"query": "…", "start_date": "YYYYMMDD?", "end_date": "YYYYMMDD?"} — news-archive search; NEVER guess URLs, search first',
     "search_markets":   'search_markets {"query": "…"} — search open Manifold binary markets',
-    "read_calibration": 'read_calibration {"query": "open_past_target" | "resolved_counts"}',
+    "read_calibration": 'read_calibration {"query": "open_oldest" | "resolved_counts"}',
     "compute":          'compute {"expr": "0.62 * 100"} — arithmetic only',
 }
 
