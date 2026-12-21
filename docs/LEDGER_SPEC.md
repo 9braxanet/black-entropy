@@ -163,6 +163,6 @@ commitment = 3dd6a76432c4464ab8cca0be3f2746c3c45e23503b83e1b647d9a680276015b5
 
 All it takes: a SQLite reader and SHA-256. Read the `ledger` table in `seq`
 order, run §4, print the result. No JSON parsing, no network, no Python.
-~100–200 lines in Rust or Go as a single static binary. If you build one,
+~100–200 lines in Rust as a single static binary. If you build one,
 open a PR — a second implementation agreeing on the chain is worth more than
 anything it could be asked to trust.

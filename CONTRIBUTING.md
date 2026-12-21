@@ -54,7 +54,7 @@ never the real data directory — there's history here).
 - New venue fetchers (`calibration_engine/ingest/market_poller.py`).
 - Agent missions (`sable_agent/missions.py`) — objective, schema, gate.
 - Dashboard panels (`calibration_engine/api/static/index.html`).
-- An independent ledger verifier in Rust or Go —
+- An independent ledger verifier in Rust —
   [docs/LEDGER_SPEC.md §8](docs/LEDGER_SPEC.md) has everything you need.
 
 Open an issue before large changes; the system reference in
