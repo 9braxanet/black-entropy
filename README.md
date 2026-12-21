@@ -6,6 +6,8 @@
 
 `BE-00 · PROGRAM OVERVIEW · DISTRIBUTION: PUBLIC — UNRESTRICTED`
 
+[![tests](https://github.com/9braxanet/black-entropy/actions/workflows/ci.yml/badge.svg)](https://github.com/9braxanet/black-entropy/actions/workflows/ci.yml)
+
 *The system forecasts. The ledger remembers. Anyone can check.*
 
 </div>
@@ -119,6 +121,7 @@ Full detail, module by module: **[TECH_STACK.md](TECH_STACK.md)**.
 | BE-04 | [CONTRIBUTING.md](CONTRIBUTING.md) | Engagement protocol — how to contribute without breaking the invariants |
 | BE-05 | [docs/SEED_NOTES.md](docs/SEED_NOTES.md) | Archive — original seed-stage design notes (historical) |
 | BE-06 | [ANCHORS.md](ANCHORS.md) | Anchor log — chain heads lodged in public git history |
+| BE-07 | [SECURITY.md](SECURITY.md) | Security policy — scope, reporting, cryptographic upgrade path |
 
 ## 04 · Invariants
 
