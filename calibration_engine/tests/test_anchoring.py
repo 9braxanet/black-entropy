@@ -41,6 +41,9 @@ def _isolated_runtime(monkeypatch, tmp_path):
     monkeypatch.setattr(gates_module, "QUEUE_DIR", tmp_path / "queues")
     monkeypatch.setattr(main_module, "ROOT", tmp_path)
     monkeypatch.setattr(sys, "argv", ["main.py", "anchor"])
+    # _ots_bin is the single resolution seam (PATH + venv-bin fallback);
+    # forcing it to None here keeps every test off a host-installed client.
+    monkeypatch.setattr(main_module, "_ots_bin", lambda: None)
     monkeypatch.setattr(shutil, "which",
                         lambda name, *a, **kw: None if name == "ots"
                         else real_which(name, *a, **kw))
@@ -119,6 +122,9 @@ class FakeTools:
 def fake_tools(monkeypatch):
     ft = FakeTools()
     monkeypatch.setattr(subprocess, "run", ft.run)
+    # Resolve `ots` to its bare name so FakeTools' argv[0] == "ots" matcher
+    # sees every call; subprocess.run is mocked, so nothing real executes.
+    monkeypatch.setattr(main_module, "_ots_bin", lambda: "ots")
     monkeypatch.setattr(shutil, "which", lambda name, *a, **kw: f"/fake/bin/{name}")
     return ft
 

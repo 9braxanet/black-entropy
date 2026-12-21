@@ -164,6 +164,7 @@ class TestAnchorCommand:
         # key — stamping/signing have their own tests in test_anchoring.py.
         real_which = shutil.which
         monkeypatch.setattr(sys, "argv", ["main.py", "anchor"])
+        monkeypatch.setattr(main_module, "_ots_bin", lambda: None)
         monkeypatch.setattr(shutil, "which",
                             lambda name, *a, **kw: None if name == "ots"
                             else real_which(name, *a, **kw))

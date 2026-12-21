@@ -292,17 +292,29 @@ def _anchor_rows() -> list[tuple[str, int, str]]:
             for m in map(row.match, anchors_md.read_text().splitlines()) if m]
 
 
+def _ots_bin() -> str | None:
+    """Resolve the `ots` client: PATH first, then the running interpreter's
+    own bin dir — pip installs it next to python, which is NOT on PATH when
+    main.py runs as .venv/bin/python without the venv activated."""
+    import shutil
+    found = shutil.which("ots")
+    if found:
+        return found
+    local = Path(sys.executable).parent / "ots"
+    return str(local) if local.exists() else None
+
+
 def _ots_stamp(msg_path: Path) -> None:
     """OTS-stamp msg_path → sibling <head16>.ots. Degrades, never raises."""
-    import shutil
     import subprocess
-    if shutil.which("ots") is None:
+    ots = _ots_bin()
+    if ots is None:
         print("stamp: `ots` not installed — skipped (pip install opentimestamps-client)")
         return
     produced = msg_path.parent / (msg_path.name + ".ots")   # ots writes <file>.ots
     receipt  = msg_path.with_suffix(".ots")                 # we keep <head16>.ots
     try:
-        r = subprocess.run(["ots", "stamp", str(msg_path)],
+        r = subprocess.run([ots, "stamp", str(msg_path)],
                            capture_output=True, text=True, timeout=30)
     except (OSError, subprocess.TimeoutExpired) as e:
         print(f"stamp: ots failed ({e}) — anchor recorded, receipt skipped")
@@ -321,8 +333,11 @@ def _ots_stamp(msg_path: Path) -> None:
 def _ots_status(receipt: Path) -> str:
     """Receipt state via `ots info` (offline): confirmed | pending | unknown."""
     import subprocess
+    ots = _ots_bin()
+    if ots is None:
+        return "unknown"
     try:
-        r = subprocess.run(["ots", "info", str(receipt)],
+        r = subprocess.run([ots, "info", str(receipt)],
                            capture_output=True, text=True, timeout=10)
     except (OSError, subprocess.TimeoutExpired):
         return "unknown"
@@ -376,9 +391,9 @@ def _sign_anchor(msg_path: Path) -> None:
 def _anchor_upgrade() -> int:
     """`main.py anchor upgrade` — promote pending OTS receipts to Bitcoin
     attestations. Receipts stay 'pending' forever unless this runs."""
-    import shutil
     import subprocess
-    if shutil.which("ots") is None:
+    ots = _ots_bin()
+    if ots is None:
         print("`ots` not installed — cannot upgrade receipts "
               "(pip install opentimestamps-client)")
         return 1
@@ -393,7 +408,7 @@ def _anchor_upgrade() -> int:
             print(f"{receipt.name}: already confirmed")
             continue
         try:
-            subprocess.run(["ots", "upgrade", str(receipt)],
+            subprocess.run([ots, "upgrade", str(receipt)],
                            capture_output=True, text=True, timeout=30)
         except (OSError, subprocess.TimeoutExpired) as e:
             print(f"{receipt.name}: upgrade failed ({e})")
@@ -410,7 +425,6 @@ def _anchor_upgrade() -> int:
 def _anchor_verify() -> int:
     """`main.py anchor verify` — re-derive every row's message, check its
     signature against anchors/allowed_signers, report OTS receipt status."""
-    import shutil
     import subprocess
     rows = _anchor_rows()
     if not rows:
@@ -423,7 +437,7 @@ def _anchor_verify() -> int:
         lines     = [l.strip() for l in allowed.read_text().splitlines()]
         lines     = [l for l in lines if l and not l.startswith("#")]
         principal = lines[0].split()[0] if lines else None
-    have_ots = shutil.which("ots") is not None
+    have_ots = _ots_bin() is not None
     if not have_ots:
         print("`ots` not installed — receipt status not checked")
     bad = 0
@@ -524,9 +538,8 @@ def cmd_anchor() -> int:
     print(f"Anchored head {v['head'][:16]}… (length {v['length']}) → ANCHORS.md")
 
     import os
-    import shutil
     msg_path = ROOT / "anchors" / f"{v['head'][:16]}.msg"
-    if shutil.which("ots") is not None or os.environ.get("BLACK_ENTROPY_SIGNING_KEY"):
+    if _ots_bin() is not None or os.environ.get("BLACK_ENTROPY_SIGNING_KEY"):
         msg_path.parent.mkdir(exist_ok=True)
         msg_path.write_bytes(anchor_message(t, v["length"], v["head"]))
     _ots_stamp(msg_path)     # `ots` absent        → one-line notice, nothing written
