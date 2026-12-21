@@ -1,9 +1,11 @@
-# Contributing
+# Engagement protocol
 
-Thanks for looking at Black Entropy. It's a small codebase with strong opinions —
-the opinions are the product, so please read this before your first PR.
+`BE-04 · CONTRIBUTING · DISTRIBUTION: PUBLIC — UNRESTRICTED`
 
-## Getting started
+Thanks for looking at Black Entropy. It is a small codebase with strong
+opinions — the opinions are the product. Read this before your first PR.
+
+## Access
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
@@ -15,7 +17,7 @@ The suite is fast (~4s) and deterministic: agent tests run on a scripted
 `FakeBackend`, DB tests on isolated temp databases. No network, no model,
 no API keys needed to develop.
 
-## The rules that aren't style preferences
+## Hard constraints
 
 These come from [KNOWNS.md](KNOWNS.md) and the invariants in
 [README.md](README.md). PRs that violate them will be declined regardless
@@ -45,13 +47,15 @@ cycles. Every behavior change ships with a test in the matching `tests/`
 directory; tests must be isolated (use the `conn` fixture / `tmp_path`,
 never the real data directory — there's history here).
 
-## Good first contributions
+## Entry points
 
 - New signal collectors (`sable/signals/`) — follow the FRED pattern:
   normalise to [0,1], attach provenance, register a grade.
 - New venue fetchers (`calibration_engine/ingest/market_poller.py`).
 - Agent missions (`sable_agent/missions.py`) — objective, schema, gate.
 - Dashboard panels (`calibration_engine/api/static/index.html`).
+- An independent ledger verifier in Rust or Go —
+  [docs/LEDGER_SPEC.md §8](docs/LEDGER_SPEC.md) has everything you need.
 
-Open an issue before large changes; the architecture docs in
-[TECH_STACK.md](TECH_STACK.md) explain why things are shaped as they are.
+Open an issue before large changes; the system reference in
+[TECH_STACK.md](TECH_STACK.md) explains why things are shaped as they are.

@@ -136,4 +136,8 @@ class ResolutionWatcher:
 
             time.sleep(0.2)   # rate limit courtesy
 
+        if resolved:
+            from ..notify import notify
+            notify("Resolutions", ", ".join(
+                f"{r['contract_id']} → {r['outcome']}" for r in resolved))
         return resolved

@@ -15,6 +15,11 @@ Run everything from here:
     python main.py scheduler   # autonomous scheduler (blocking)
     python main.py agent <m>   # run one agent mission (resolve_research | market_scout | question_draft)
     python main.py review      # drain agent review queues (human gate)
+    python main.py status      # one-screen operational health check (read-only)
+    python main.py backup      # online DB snapshot, chain-verified
+    python main.py anchor      # record the chain head in ANCHORS.md (external anchoring)
+    python main.py commit '<json>'                # commitment hash + salt for a private forecast
+    python main.py reveal '<json>' <salt> <hash>  # check a published commitment
     python main.py all         # init → cycle → watch → report → verify
 
 `all` is the daily driver: one command runs a full pass and prints the
@@ -181,6 +186,143 @@ def cmd_review() -> int:
     return 0
 
 
+def cmd_status() -> int:
+    """One-screen, read-only operational health check."""
+    from calibration_engine.store.db import get_conn
+    from calibration_engine.store.ledger import verify_chain, fetch_events
+    conn = get_conn()
+    try:
+        v        = verify_chain(conn)
+        total    = conn.execute("SELECT COUNT(*) FROM predictions").fetchone()[0]
+        resolved = conn.execute(
+            "SELECT COUNT(*) FROM predictions WHERE outcome IS NOT NULL"
+        ).fetchone()[0]
+        last = fetch_events(conn, limit=1)
+    finally:
+        conn.close()
+
+    from sable.decision.engine import STATE_PATH
+    breaker = "closed"
+    if STATE_PATH.exists() and json.loads(STATE_PATH.read_text()).get("open"):
+        breaker = "OPEN — trading halted, manual reset required"
+
+    from sable_agent import gates
+    queues = {g: len(gates.pending(g)) for g in gates.GATE_FILES}
+
+    print(f"chain:      ok={v['ok']} length={v['length']} head={v['head'][:16]}…")
+    if last:
+        print(f"last event: {last[0]['event_type']} @ {last[0]['t_appended']}")
+    print(f"forecasts:  {total} total · {resolved} resolved · {total - resolved} open")
+    print(f"breaker:    {breaker}")
+    print("queues:     " + ", ".join(f"{g}={n}" for g, n in queues.items()))
+    return 0 if v["ok"] else 1
+
+
+def cmd_backup() -> int:
+    """Online snapshot of the live DB; verifies the chain on the copy."""
+    import os
+    import sqlite3
+    from datetime import datetime, timezone
+    from calibration_engine.store.db import get_conn, DB_PATH
+    from calibration_engine.store.ledger import verify_chain
+
+    src_path = Path(os.environ.get("BLACK_ENTROPY_DB") or DB_PATH)
+    dest_dir = src_path.parent / "backups"
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    dest  = dest_dir / f"{src_path.stem}-{stamp}.db"
+
+    src = get_conn()
+    try:
+        dst = sqlite3.connect(str(dest))
+        try:
+            src.backup(dst)
+            dst.row_factory = sqlite3.Row
+            v = verify_chain(dst)
+        finally:
+            dst.close()
+    finally:
+        src.close()
+    print(f"Backup:          {dest}")
+    print(f"Chain on backup: ok={v['ok']} length={v['length']}")
+    return 0 if v["ok"] else 1
+
+
+def cmd_anchor() -> int:
+    """Record the verified chain head in ANCHORS.md; committing that file to a
+    public repository completes the external anchor (LEDGER_SPEC §6)."""
+    from datetime import datetime, timezone
+    from calibration_engine.store.db import get_conn
+    from calibration_engine.store.ledger import verify_chain, append_event
+
+    conn = get_conn()
+    try:
+        v = verify_chain(conn)
+        if not v["ok"]:
+            print(f"Refusing to anchor a broken chain (first bad seq: {v['first_bad_seq']})")
+            return 1
+        t = datetime.now(timezone.utc).isoformat()
+        anchors = ROOT / "ANCHORS.md"
+        if not anchors.exists():
+            anchors.write_text(
+                "# Anchor log\n\n"
+                "`BE-06 · ANCHOR LOG · DISTRIBUTION: PUBLIC — UNRESTRICTED`\n\n"
+                "Chain heads recorded by `python main.py anchor`. Committing this\n"
+                "file to a public repository anchors the ledger outside the\n"
+                "operator's control ([docs/LEDGER_SPEC.md](docs/LEDGER_SPEC.md) §6):\n"
+                "backdating then requires forging third-party history.\n\n"
+                "| anchored (UTC) | chain length | head hash |\n"
+                "|---|---|---|\n"
+            )
+        with anchors.open("a") as f:
+            f.write(f"| {t} | {v['length']} | `{v['head']}` |\n")
+        append_event(conn, "NOTE", {
+            "kind":            "anchor",
+            "anchored_head":   v["head"],
+            "anchored_length": v["length"],
+            "target":          "ANCHORS.md",
+        })
+    finally:
+        conn.close()
+    print(f"Anchored head {v['head'][:16]}… (length {v['length']}) → ANCHORS.md")
+    print("Commit ANCHORS.md (and optionally stamp it with OpenTimestamps) to complete the anchor.")
+    return 0
+
+
+def cmd_commit() -> int:
+    """Commitment for a private forecast: main.py commit '<payload json>'"""
+    from calibration_engine.store.ledger import commitment, new_salt
+    if len(sys.argv) < 3:
+        print("usage: main.py commit '<payload json>'")
+        return 2
+    try:
+        payload = json.loads(sys.argv[2])
+    except json.JSONDecodeError as e:
+        print(f"payload is not valid JSON: {e}")
+        return 2
+    salt = new_salt()
+    print(json.dumps({"commitment": commitment(payload, salt), "salt": salt}, indent=2))
+    print("Publish the commitment now; keep payload and salt private until reveal.",
+          file=sys.stderr)
+    return 0
+
+
+def cmd_reveal() -> int:
+    """Check a reveal: main.py reveal '<payload json>' <salt> <published_hash>"""
+    from calibration_engine.store.ledger import verify_commitment
+    if len(sys.argv) < 5:
+        print("usage: main.py reveal '<payload json>' <salt> <published_hash>")
+        return 2
+    try:
+        payload = json.loads(sys.argv[2])
+    except json.JSONDecodeError as e:
+        print(f"payload is not valid JSON: {e}")
+        return 2
+    ok = verify_commitment(payload, sys.argv[3], sys.argv[4])
+    print(json.dumps({"ok": ok}))
+    return 0 if ok else 1
+
+
 def cmd_all() -> int:
     for name in ("init", "cycle", "watch", "report", "verify"):
         print(f"\n━━━ {name} " + "━" * (50 - len(name)))
@@ -203,6 +345,11 @@ COMMANDS = {
     "scheduler": cmd_scheduler,
     "agent":     cmd_agent,
     "review":    cmd_review,
+    "status":    cmd_status,
+    "backup":    cmd_backup,
+    "anchor":    cmd_anchor,
+    "commit":    cmd_commit,
+    "reveal":    cmd_reveal,
     "all":       cmd_all,
 }
 
@@ -214,7 +361,9 @@ def main() -> int:
         epilog=__doc__.split("Run everything from here:")[1],
     )
     ap.add_argument("command", choices=COMMANDS, nargs="?", default="all")
-    ap.add_argument("rest", nargs="*", help="mission args for 'agent' (key=value)")
+    ap.add_argument("rest", nargs="*",
+                    help="extra args for 'agent' (key=value), 'commit' (payload), "
+                         "'reveal' (payload salt hash)")
     args = ap.parse_args()
     return COMMANDS[args.command]()
 

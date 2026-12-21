@@ -7,6 +7,9 @@
 #
 # The optional LLM agent is NOT included: run Ollama on the host and use a
 # normal (non-Docker) checkout for `python main.py agent …`.
+#
+# Public read-only deploy: add -e BLACK_ENTROPY_READONLY=1 (or gate writes
+# with -e BLACK_ENTROPY_API_TOKEN=<token>).
 FROM python:3.12-slim
 
 WORKDIR /app

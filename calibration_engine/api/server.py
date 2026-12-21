@@ -5,7 +5,9 @@ Run: uvicorn calibration_engine.api.server:app --reload --port 8100
 Dashboard: http://localhost:8100/
 """
 from __future__ import annotations
-from fastapi import FastAPI, HTTPException
+import hmac
+import os
+from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
@@ -47,6 +49,28 @@ def db():
     return _conn
 
 
+# ── Write-path gate ───────────────────────────────────────────────────────────
+
+def write_guard(authorization: Optional[str] = Header(None)) -> None:
+    """
+    Guards every mutating endpoint. Env-driven, resolved per request:
+      BLACK_ENTROPY_READONLY=1      → all writes rejected (public read-only deploy)
+      BLACK_ENTROPY_API_TOKEN=<t>   → writes require `Authorization: Bearer <t>`
+    Neither set → open (unchanged local-dev behavior). Read endpoints are
+    never gated; the track record is meant to be inspected.
+    """
+    if os.environ.get("BLACK_ENTROPY_READONLY") == "1":
+        raise HTTPException(403, "Server is in read-only mode")
+    token = os.environ.get("BLACK_ENTROPY_API_TOKEN", "")
+    if not token:
+        return
+    supplied = ""
+    if authorization and authorization.startswith("Bearer "):
+        supplied = authorization[len("Bearer "):]
+    if not hmac.compare_digest(supplied, token):
+        raise HTTPException(401, "Missing or invalid bearer token")
+
+
 # ── Ingestion endpoints ───────────────────────────────────────────────────────
 
 class ForecastIn(BaseModel):
@@ -60,7 +84,7 @@ class ForecastIn(BaseModel):
     regime:      Optional[str]   = None
     metadata:    dict            = {}
 
-@app.post("/forecast", status_code=201)
+@app.post("/forecast", status_code=201, dependencies=[Depends(write_guard)])
 def log_forecast(body: ForecastIn):
     rec = PredictionRecord(**body.model_dump())
     pid = insert_prediction(db(), rec)
@@ -72,7 +96,7 @@ class ResolutionIn(BaseModel):
     outcome:        int
     p_market_close: Optional[float] = None
 
-@app.post("/resolve")
+@app.post("/resolve", dependencies=[Depends(write_guard)])
 def resolve(body: ResolutionIn):
     resolve_prediction(db(), body.contract_id, body.outcome, body.p_market_close)
     return {"status": "resolved"}
@@ -151,7 +175,7 @@ def ledger_events(event_type: Optional[str] = None, limit: int = 100):
 
 # ── Recalibration trigger ─────────────────────────────────────────────────────
 
-@app.post("/recalibrate/{domain}")
+@app.post("/recalibrate/{domain}", dependencies=[Depends(write_guard)])
 def recalibrate(domain: str):
     rows = fetch_resolved(db(), domain)
     if len(rows) < 20:

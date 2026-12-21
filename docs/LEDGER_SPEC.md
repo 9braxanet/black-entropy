@@ -1,5 +1,7 @@
 # Ledger hash-chain specification (v1)
 
+`BE-02 · LEDGER SPECIFICATION · FORMAT: FROZEN v1 · DISTRIBUTION: PUBLIC — UNRESTRICTED`
+
 This document freezes the on-disk format of the Black Entropy event ledger
 precisely enough that anyone can write an **independent verifier** — in any
 language, without reading our Python — and check that a published track

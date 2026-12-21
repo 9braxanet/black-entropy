@@ -1,11 +1,14 @@
-# Knowns and unknowns — maritime OSINT credibility protocol
+# Risk register — knowns and unknowns
 
-Working risk register for the pivot. Every entry either has a code guard
-(linked) or an explicit resolution plan. Review after each protocol phase.
+`BE-03 · RISK REGISTER · DISTRIBUTION: PUBLIC — UNRESTRICTED`
+
+Working risk register for the maritime OSINT credibility protocol. Every
+entry either has a code guard (linked) or an explicit resolution plan.
+Reviewed after each protocol phase.
 
 ---
 
-## Known knowns — settled, with guards in code
+## §1 Known knowns — settled, guarded in code
 
 | Fact | Guard |
 |---|---|
@@ -19,7 +22,7 @@ Working risk register for the pivot. Every entry either has a code guard
 | A single spoofed or corrupted observation can hijack a belief state | Pre-assimilation QC in `sable/belief/kalman.py`: innovation gating (soft 3σ inflate, hard 6σ reject) + Admiralty-graded trust weighting of observation noise; `qc_summary()` publishes reject rates |
 | Test suites must never touch production data | Fixed 2026-07-10: `get_conn()` now resolves `DB_PATH` at call time so test fixtures isolate correctly |
 
-## Known unknowns — identified, unresolved
+## §2 Known unknowns — identified, unresolved
 
 | Question | Why it matters | Resolution plan |
 |---|---|---|
@@ -28,7 +31,7 @@ Working risk register for the pivot. Every entry either has a code guard
 | GDELT signal-to-noise for maritime events specifically | Collector may need heavy filtering | Backtest replay (lever 4) measures this before live reliance |
 | Does the Kalman/regime machinery transfer from macro to maritime signal families? | Core reuse assumption of the pivot | First 2 weeks of paper forecasts + backtest replay; fallback is simpler per-target models with the same scoring shell |
 
-## Unknown unknowns — structural defenses, not predictions
+## §3 Unknown unknowns — structural defenses, not predictions
 
 No list, by definition. The defenses are architectural:
 
@@ -47,7 +50,7 @@ No list, by definition. The defenses are architectural:
 
 ---
 
-## Standing integrity rules for published claims
+## §4 Standing integrity rules — binding on every published claim
 
 1. Publish `n_effective`, never just `n`.
 2. The evidence ticker's `anytime_p` is the only significance claim we make.

@@ -1,12 +1,15 @@
-# Black Entropy — Tech Stack
+# System reference
 
-> **TL;DR** — A calibrated forecasting stack with a cryptographically verifiable track record.
-> `sable/` holds opinions (belief engine → forecasts → position sizing). `calibration_engine/`
-> holds truth (immutable ledger → scoring → recalibration). They touch only through two
-> one-way channels. Everything a buyer or investor might doubt is independently checkable.
+`BE-01 · SYSTEM REFERENCE · DISTRIBUTION: PUBLIC — UNRESTRICTED`
+
+> **TL;DR** — Black Entropy is a calibrated forecasting stack with a cryptographically
+> verifiable track record. `sable/` holds opinions (belief engine → forecasts → position
+> sizing). `calibration_engine/` holds truth (immutable ledger → scoring → recalibration).
+> They touch only through two one-way channels. Everything a buyer or investor might
+> doubt is independently checkable.
 
 **Status**: seed / pre-beta · **Vertical**: maritime & supply-chain disruption ·
-**Tests**: 159 passing · **Python**: 3.11+ · **License**: Apache-2.0
+**Tests**: 172 passing · **Python**: 3.11+ · **License**: Apache-2.0
 
 ---
 
@@ -32,7 +35,7 @@
 ## 1. System overview
 
 ```
-main.py ──────────────── one entry point, twelve commands
+main.py ──────────────── one entry point, seventeen commands
    │
    ▼
 sable/                    "the forecaster" — strategic belief engine
@@ -70,12 +73,17 @@ python main.py all      # real pipeline: init → cycle → watch → report →
 | `python main.py watch` | resolution + CLV-snapshot pass |
 | `python main.py report` | full credibility report (JSON) |
 | `python main.py verify` | recompute every ledger hash link (exit 1 on tamper) |
-| `python main.py test` | run all 159 tests |
+| `python main.py test` | run all 172 tests |
 | `python main.py serve` | API + dashboard on `:8100` |
 | `python main.py demo` | same, on an isolated seeded demo DB |
 | `python main.py scheduler` | autonomous mode — all jobs on cron |
 | `python main.py agent` | one agent mission (`agent <mission> key=value …`) |
 | `python main.py review` | triage the agent's human-review queues |
+| `python main.py status` | one-screen operational health check (read-only) |
+| `python main.py backup` | online DB snapshot, chain-verified on the copy |
+| `python main.py anchor` | record the chain head in `ANCHORS.md` (external anchoring) |
+| `python main.py commit '<json>'` | commitment hash + salt for a private forecast |
+| `python main.py reveal '<json>' <salt> <hash>` | check a published commitment |
 | `python main.py all` | init → cycle → watch → report → verify |
 
 Optional environment: `FRED_API_KEY` (macro signals), `KALSHI_API_KEY`
@@ -191,6 +199,8 @@ frozen in [`docs/LEDGER_SPEC.md`](docs/LEDGER_SPEC.md).
   link and detects edits even if an attacker drops the triggers (tested).
 - **Anchoring**: publish the head hash externally (git commit cadence +
   OpenTimestamps) — backdating then requires forging third-party history.
+  `main.py anchor` records the verified head in `ANCHORS.md` (and as a
+  `NOTE` event); committing that file completes the anchor.
 - **Commit-then-reveal**: `commitment(payload, salt)` lets paid forecasts
   stay private while remaining publicly verifiable after resolution.
 - Binary *and* quantile forecasts are chain-backed; agent runs log as
@@ -202,12 +212,20 @@ frozen in [`docs/LEDGER_SPEC.md`](docs/LEDGER_SPEC.md).
 
 | Endpoint | Purpose |
 |---|---|
-| `POST /forecast` · `POST /resolve` | ingestion (write path — auth-gate before public deploy) |
+| `POST /forecast` · `POST /resolve` | ingestion (write path — gated, see below) |
 | `GET /metrics` · `/reliability` · `/domains` · `/drift` | scoring surfaces |
 | `GET /credibility` | the full skeptical-buyer report in one call |
 | `GET /ledger/head` · `/ledger/verify` · `/ledger/events` | the "check us" endpoints |
 | `POST /recalibrate/{domain}` | Platt refit + feedback-bus emit |
 | `GET /docs` | interactive OpenAPI explorer |
+
+Write endpoints (`/forecast`, `/resolve`, `/recalibrate/{domain}`) pass
+through a shared guard: `BLACK_ENTROPY_API_TOKEN` requires
+`Authorization: Bearer <token>` on every write, and
+`BLACK_ENTROPY_READONLY=1` rejects all writes — the mode for a public
+deploy, where the track record is readable but only the operator's
+pipeline (hitting the DB directly) can add to it. Read endpoints are
+never gated. Both unset → open, for local development.
 
 ## 9. Dashboard
 
@@ -239,7 +257,7 @@ on the panel).
 | Surface | Keys |
 |---|---|
 | `sable/config.json` | `bankroll`, `min_edge`, `max_stake_pct`, `kelly_fraction`, `paper_mode`, API keys |
-| Environment | `FRED_API_KEY`, `KALSHI_API_KEY`, `BLACK_ENTROPY_DB` |
+| Environment | `FRED_API_KEY`, `KALSHI_API_KEY`, `BLACK_ENTROPY_DB`, `BLACK_ENTROPY_HOST`, `BLACK_ENTROPY_API_TOKEN`, `BLACK_ENTROPY_READONLY`, `BLACK_ENTROPY_WEBHOOK` |
 | Class constants (safety rails, not config) | Kelly ceiling, drawdown trip, probe history, QC gates |
 
 Paper mode is the default; live mode is explicit opt-in (invariant #4).
@@ -270,9 +288,13 @@ Carlo scenario comparison.
 | Domain recalibration | daily 08:00 UTC (per-domain fault isolation) |
 | Full contract re-seed | Mondays 07:00 UTC |
 
-Operational rules: nightly DB backup; a circuit-breaker HALT is a
-published ledger event, never a quiet reset; the daily 1-hour human
-review (resolutions + queues) is the system's true operating tempo.
+Operational rules: nightly DB backup (`main.py backup` — online snapshot,
+chain-verified on the copy); anchor the chain head on every public git
+push (`main.py anchor`); a circuit-breaker HALT is a published ledger
+event, never a quiet reset — and, with `BLACK_ENTROPY_WEBHOOK` set, also
+a push notification (as are new resolutions); the daily 1-hour human
+review (resolutions + queues, `main.py status` first) is the system's
+true operating tempo.
 
 ## 14. Design invariants
 
@@ -288,8 +310,8 @@ review (resolutions + queues) is the system's true operating tempo.
 
 ---
 
-**Related documents**: [`README.md`](README.md) — project entry point ·
-[`KNOWNS.md`](KNOWNS.md) — risk register & integrity rules ·
-[`CONTRIBUTING.md`](CONTRIBUTING.md) — contributor guide ·
-[`docs/LEDGER_SPEC.md`](docs/LEDGER_SPEC.md) — frozen hash-chain format ·
-[`docs/SEED_NOTES.md`](docs/SEED_NOTES.md) — original seed-stage notes.
+**Document index**: BE-00 [`README.md`](README.md) — program overview ·
+BE-02 [`docs/LEDGER_SPEC.md`](docs/LEDGER_SPEC.md) — frozen hash-chain format ·
+BE-03 [`KNOWNS.md`](KNOWNS.md) — risk register & integrity rules ·
+BE-04 [`CONTRIBUTING.md`](CONTRIBUTING.md) — engagement protocol ·
+BE-05 [`docs/SEED_NOTES.md`](docs/SEED_NOTES.md) — archive, original seed-stage notes.

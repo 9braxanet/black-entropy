@@ -108,8 +108,17 @@ class CircuitBreaker:
             self._peak = cum
         drawdown = (self._peak - cum) / self._peak
         if drawdown > self.MAX_DRAWDOWN_PCT:
+            newly_tripped = not self._open
             self._open = True
             log.critical(f"CIRCUIT BREAKER TRIPPED — drawdown {drawdown:.1%}")
+            if newly_tripped:
+                # Cross-package by design: a HALT is an operational event the
+                # referee side owns. Fire-and-forget; no-op without a webhook.
+                from calibration_engine.notify import notify
+                notify("Circuit breaker tripped",
+                       f"Drawdown {drawdown:.1%} exceeds "
+                       f"{self.MAX_DRAWDOWN_PCT:.0%} — trading halted, "
+                       f"manual reset required")
         self._save()
 
     def reset(self) -> None:

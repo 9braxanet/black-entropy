@@ -1,5 +1,6 @@
-# Black Entropy — Calibration Engine + SABLE
-## Seed implementation — technical reference
+# Archive — Calibration Engine + SABLE seed notes
+
+`BE-05 · ARCHIVE · STATUS: HISTORICAL · DISTRIBUTION: PUBLIC — UNRESTRICTED`
 
 > **Historical document.** This is the original seed-stage plan, kept for
 > provenance. Module layout, commands, and thresholds have since evolved —
