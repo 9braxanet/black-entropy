@@ -9,7 +9,7 @@
 > doubt is independently checkable.
 
 **Status**: seed / pre-beta · **Vertical**: maritime & supply-chain disruption ·
-**Tests**: 172 passing · **Python**: 3.11+ · **License**: Apache-2.0
+**Tests**: 191 passing · **Python**: 3.11+ · **License**: Apache-2.0
 
 ---
 
@@ -73,7 +73,7 @@ python main.py all      # real pipeline: init → cycle → watch → report →
 | `python main.py watch` | resolution + CLV-snapshot pass |
 | `python main.py report` | full credibility report (JSON) |
 | `python main.py verify` | recompute every ledger hash link (exit 1 on tamper) |
-| `python main.py test` | run all 172 tests |
+| `python main.py test` | run all 191 tests |
 | `python main.py serve` | API + dashboard on `:8100` |
 | `python main.py demo` | same, on an isolated seeded demo DB |
 | `python main.py scheduler` | autonomous mode — all jobs on cron |
@@ -81,7 +81,9 @@ python main.py all      # real pipeline: init → cycle → watch → report →
 | `python main.py review` | triage the agent's human-review queues |
 | `python main.py status` | one-screen operational health check (read-only) |
 | `python main.py backup` | online DB snapshot, chain-verified on the copy |
-| `python main.py anchor` | record the chain head in `ANCHORS.md` (external anchoring) |
+| `python main.py anchor` | record the chain head in `ANCHORS.md` + OTS stamp + Ed25519 signature |
+| `python main.py anchor upgrade` | upgrade pending OpenTimestamps receipts to Bitcoin attestations |
+| `python main.py anchor verify` | re-check every anchor row's signature + receipt status |
 | `python main.py commit '<json>'` | commitment hash + salt for a private forecast |
 | `python main.py reveal '<json>' <salt> <hash>` | check a published commitment |
 | `python main.py all` | init → cycle → watch → report → verify |
@@ -200,7 +202,15 @@ frozen in [`docs/LEDGER_SPEC.md`](docs/LEDGER_SPEC.md).
 - **Anchoring**: publish the head hash externally (git commit cadence +
   OpenTimestamps) — backdating then requires forging third-party history.
   `main.py anchor` records the verified head in `ANCHORS.md` (and as a
-  `NOTE` event); committing that file completes the anchor.
+  `NOTE` event), OTS-stamps it (`anchors/<first16>.ots`, when the optional
+  `opentimestamps-client` is installed — `anchor upgrade` promotes pending
+  receipts to Bitcoin attestations), and Ed25519-signs it with the
+  operator's SSH key (`anchors/<first16>.sig`, checked against
+  `anchors/allowed_signers`; the chain gives integrity, the signature adds
+  authorship). The signed/stamped bytes are exactly
+  `black-entropy-anchor-v1\n<t>\n<length>\n<head>\n`; `anchor verify`
+  re-checks every recorded row. Committing `ANCHORS.md` and `anchors/`
+  completes the anchor.
 - **Commit-then-reveal**: `commitment(payload, salt)` lets paid forecasts
   stay private while remaining publicly verifiable after resolution.
 - Binary *and* quantile forecasts are chain-backed; agent runs log as
@@ -257,7 +267,7 @@ on the panel).
 | Surface | Keys |
 |---|---|
 | `sable/config.json` | `bankroll`, `min_edge`, `max_stake_pct`, `kelly_fraction`, `paper_mode`, API keys |
-| Environment | `FRED_API_KEY`, `KALSHI_API_KEY`, `BLACK_ENTROPY_DB`, `BLACK_ENTROPY_HOST`, `BLACK_ENTROPY_API_TOKEN`, `BLACK_ENTROPY_READONLY`, `BLACK_ENTROPY_WEBHOOK` |
+| Environment | `FRED_API_KEY`, `KALSHI_API_KEY`, `BLACK_ENTROPY_DB`, `BLACK_ENTROPY_HOST`, `BLACK_ENTROPY_API_TOKEN`, `BLACK_ENTROPY_READONLY`, `BLACK_ENTROPY_WEBHOOK`, `BLACK_ENTROPY_SIGNING_KEY` (path to an Ed25519 SSH key, kept outside the repo), `BLACK_ENTROPY_SIGNING_ID` (allowed_signers principal, default `black-entropy-operator`) |
 | Class constants (safety rails, not config) | Kelly ceiling, drawdown trip, probe history, QC gates |
 
 Paper mode is the default; live mode is explicit opt-in (invariant #4).
@@ -265,7 +275,7 @@ Paper mode is the default; live mode is explicit opt-in (invariant #4).
 ## 12. Testing
 
 ```bash
-python main.py test        # 159 tests, ~4s
+python main.py test        # 191 tests, ~4s
 ```
 
 Highlights beyond unit coverage: a 300-simulation Ville false-positive
@@ -290,7 +300,10 @@ Carlo scenario comparison.
 
 Operational rules: nightly DB backup (`main.py backup` — online snapshot,
 chain-verified on the copy); anchor the chain head on every public git
-push (`main.py anchor`); a circuit-breaker HALT is a published ledger
+push (`main.py anchor` — stamps and signs when `ots` / a signing key are
+configured; run `main.py anchor upgrade` on a later pass so OTS receipts
+don't sit pending forever, and `main.py anchor verify` to audit the whole
+anchor log); a circuit-breaker HALT is a published ledger
 event, never a quiet reset — and, with `BLACK_ENTROPY_WEBHOOK` set, also
 a push notification (as are new resolutions); the daily 1-hour human
 review (resolutions + queues, `main.py status` first) is the system's

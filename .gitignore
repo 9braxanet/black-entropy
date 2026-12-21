@@ -32,6 +32,11 @@ logs/
 sable/config.json
 .claude/settings.local.json
 
+# Anchor signing key — BLACK_ENTROPY_SIGNING_KEY should point OUTSIDE the
+# repo (e.g. ~/.ssh/id_ed25519); if you keep a dedicated key here anyway,
+# this guards it. Receipts/signatures/allowed_signers in anchors/ ARE tracked.
+anchors/signing_key*
+
 # Agent kill switch
 sable_agent/HALT
 

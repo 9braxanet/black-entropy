@@ -74,7 +74,7 @@ pip install -r requirements.txt
 
 python main.py demo     # dashboard with simulated history → http://localhost:8100
 python main.py all      # real pipeline: init → forecast cycle → score → verify chain
-python main.py test     # 172-test suite (~4s)
+python main.py test     # 191-test suite (~4s)
 ```
 
 No Python? The container route builds the same stack and serves the same

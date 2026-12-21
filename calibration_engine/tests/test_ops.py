@@ -157,8 +157,17 @@ class TestBackupCommand:
 
 class TestAnchorCommand:
 
-    def test_anchor_writes_row_and_note_event(self, tmp_path):
+    def test_anchor_writes_row_and_note_event(self, tmp_path, monkeypatch):
+        import shutil
         import main as main_module
+        # Pin the plain-anchor path: no subcommand, no OTS client, no signing
+        # key — stamping/signing have their own tests in test_anchoring.py.
+        real_which = shutil.which
+        monkeypatch.setattr(sys, "argv", ["main.py", "anchor"])
+        monkeypatch.setattr(shutil, "which",
+                            lambda name, *a, **kw: None if name == "ots"
+                            else real_which(name, *a, **kw))
+        monkeypatch.delenv("BLACK_ENTROPY_SIGNING_KEY", raising=False)
         _seed_one()
         assert main_module.cmd_anchor() == 0
         assert main_module.cmd_anchor() == 0

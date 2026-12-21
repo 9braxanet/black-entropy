@@ -33,3 +33,7 @@ httpx>=0.27.0          # required by fastapi.testclient
 # ── Optional: visualisation (dashboard) ──────────────────────────────────────
 # matplotlib>=3.8.0
 # plotly>=5.18.0
+
+# ── Optional: OpenTimestamps anchoring (`main.py anchor` degrades gracefully
+#    without it — uncomment to Bitcoin-attest chain-head receipts) ────────────
+# opentimestamps-client>=0.7.0

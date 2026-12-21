@@ -80,6 +80,59 @@ confidentiality is deliberately optional and layered on top:
   then publishing the key. This would be documented as an operating
   convention — it requires no change to the frozen format.
 
+**Anchor attestation (additive, December 2026).** `main.py anchor` now also
+OTS-stamps each recorded head (Bitcoin-attested once `anchor upgrade` runs)
+and signs it with the operator's Ed25519 SSH key (`ssh-keygen -Y`, namespace
+`black-entropy-anchor`) over the documented byte string
+`black-entropy-anchor-v1\n<t>\n<length>\n<head>\n`. Receipts, signatures,
+and the public `allowed_signers` live in `anchors/`; `main.py anchor verify`
+re-checks them. Both layers are optional and additive — the v1 chain format
+is untouched. The chain gives integrity, the signature adds authorship, the
+OTS receipt adds independent proof of time.
+
+## Research watch (as of December 2026)
+
+The upgrade path above is triggered by evidence, not calendars. What the
+evidence says now:
+
+**SHA-256 cryptanalysis.** Reduced-round progress has been steady through
+2026: a first practical collision on 38 of 64 steps at roughly 53 GPU-hours
+([eprint 2026/2913](https://eprint.iacr.org/2026/2913)), collision-cost
+estimates of ~2^108–2^124 for 39 steps
+([eprint 2026/2867](https://eprint.iacr.org/2026/2867)), and first preimage
+attacks on 46/47 of 64 steps
+([eprint 2026/353](https://eprint.iacr.org/2026/353)). Full 64-step SHA-256
+remains unbroken, with a wide margin. For this system specifically: chain
+links need second-preimage resistance — the strongest surviving property —
+and commitments are the one place collision resistance matters (still
+128-bit). The re-evaluation trigger, stated explicitly: practical
+collisions reaching ~55+ steps would start the spec-v2 migration
+discussion, per the upgrade path above.
+
+**Post-quantum.** NIST IR 8547 was finalized in October 2026
+([NIST.IR.8547](https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf));
+the federal timeline deprecates classical signatures around 2031 and
+disallows them in 2035
+([summary](https://quantumcomputingreport.com/nist-releases-final-ir-8547-establishing-definitive-post-quantum-cryptography-transition-timeline-and-deprecation-schedules/amp/)).
+Grover only halves hash preimage margins (256 → 128 bits), so the chain,
+commitments, and OTS receipts are already post-quantum safe. The Ed25519
+anchor signatures are classical by design; the stated successor is ML-DSA
+(FIPS 204) or hash-based SLH-DSA (FIPS 205), introduced by dual-signing
+under the same v2 path. One nuance matters here: signatures do not face
+harvest-now-decrypt-later, and a future forgery cannot fabricate a *past*
+Bitcoin-anchored timestamp — OTS-stamped history outlives Ed25519.
+
+**Timestamping standardization.** OpenTimestamps is active and maintained
+(0.8.0, October 2026 —
+[overview](https://en.wikipedia.org/wiki/OpenTimestamps)), and the IETF
+SCITT draft standardizes Bitcoin anchoring via OTS
+([draft-fassbender-scitt-time-anchor-07](https://datatracker.ietf.org/doc/html/draft-fassbender-scitt-time-anchor-07)).
+The anchor design here converges with where the standards are going. The
+known operational pitfall is worth repeating: receipts sit pending forever
+unless upgraded — `main.py anchor upgrade` exists for exactly this.
+
+---
+
 Proposals for any of the above are welcome as issues; changes to safety
 constants (Kelly caps, circuit breaker, probe thresholds) are governance
 questions, not security reports — see [CONTRIBUTING.md](CONTRIBUTING.md).

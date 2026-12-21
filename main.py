@@ -17,7 +17,9 @@ Run everything from here:
     python main.py review      # drain agent review queues (human gate)
     python main.py status      # one-screen operational health check (read-only)
     python main.py backup      # online DB snapshot, chain-verified
-    python main.py anchor      # record the chain head in ANCHORS.md (external anchoring)
+    python main.py anchor      # record the chain head in ANCHORS.md + OTS stamp + signature
+    python main.py anchor upgrade   # upgrade pending OpenTimestamps receipts to Bitcoin
+    python main.py anchor verify    # re-check every anchor row's signature + receipt
     python main.py commit '<json>'                # commitment hash + salt for a private forecast
     python main.py reveal '<json>' <salt> <hash>  # check a published commitment
     python main.py all         # init → cycle → watch → report → verify
@@ -248,12 +250,242 @@ def cmd_backup() -> int:
     return 0 if v["ok"] else 1
 
 
+# ── anchoring: OpenTimestamps receipts + Ed25519 (SSH) signatures ────────────
+#
+# Each `main.py anchor` run records one row in ANCHORS.md and derives one
+# canonical byte string from it. That exact string is what gets OTS-stamped
+# AND SSH-signed, so a third party can re-derive it from the public row alone:
+#
+#     black-entropy-anchor-v1\n<anchored (UTC)>\n<chain length>\n<head hash>\n
+#
+# (four LF-terminated lines: a fixed domain tag, then the row's three cells;
+# the SSH signature additionally carries the namespace "black-entropy-anchor").
+#
+# Artifacts, all in anchors/ (git-tracked, never secret):
+#     <first16-of-head>.msg   the exact stamped/signed bytes (convenience copy)
+#     <first16-of-head>.ots   OpenTimestamps receipt (needs `ots`, optional)
+#     <first16-of-head>.sig   SSH signature (needs a configured key, optional)
+#     allowed_signers         operator public key, `ssh-keygen -Y verify` format
+#
+# The private key is NEVER stored in the repo: point BLACK_ENTROPY_SIGNING_KEY
+# at an Ed25519 SSH key (e.g. ~/.ssh/id_ed25519). Both layers degrade to a
+# one-line notice when their tool or key is absent — anchoring never fails
+# because stamping or signing could not run.
+
+ANCHOR_MESSAGE_TAG = "black-entropy-anchor-v1"
+SSH_SIG_NAMESPACE  = "black-entropy-anchor"
+
+
+def anchor_message(t: str, length: int, head: str) -> bytes:
+    """The exact bytes stamped and signed for one ANCHORS.md row (see above)."""
+    return f"{ANCHOR_MESSAGE_TAG}\n{t}\n{length}\n{head}\n".encode("utf-8")
+
+
+def _anchor_rows() -> list[tuple[str, int, str]]:
+    """(t, length, head) for every data row of ANCHORS.md, in file order."""
+    import re
+    anchors_md = ROOT / "ANCHORS.md"
+    if not anchors_md.exists():
+        return []
+    row = re.compile(r"^\|\s*(\S+)\s*\|\s*(\d+)\s*\|\s*`([0-9a-f]{64})`\s*\|\s*$")
+    return [(m.group(1), int(m.group(2)), m.group(3))
+            for m in map(row.match, anchors_md.read_text().splitlines()) if m]
+
+
+def _ots_stamp(msg_path: Path) -> None:
+    """OTS-stamp msg_path → sibling <head16>.ots. Degrades, never raises."""
+    import shutil
+    import subprocess
+    if shutil.which("ots") is None:
+        print("stamp: `ots` not installed — skipped (pip install opentimestamps-client)")
+        return
+    produced = msg_path.parent / (msg_path.name + ".ots")   # ots writes <file>.ots
+    receipt  = msg_path.with_suffix(".ots")                 # we keep <head16>.ots
+    try:
+        r = subprocess.run(["ots", "stamp", str(msg_path)],
+                           capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        print(f"stamp: ots failed ({e}) — anchor recorded, receipt skipped")
+        return
+    if r.returncode != 0 or not produced.exists():
+        detail = (r.stderr or r.stdout).strip().splitlines()
+        print(f"stamp: ots failed ({detail[-1] if detail else 'no output'}) "
+              "— anchor recorded, receipt skipped")
+        produced.unlink(missing_ok=True)
+        return
+    produced.replace(receipt)
+    print(f"stamp: receipt → anchors/{receipt.name} "
+          "(pending — run `main.py anchor upgrade` once Bitcoin confirms)")
+
+
+def _ots_status(receipt: Path) -> str:
+    """Receipt state via `ots info` (offline): confirmed | pending | unknown."""
+    import subprocess
+    try:
+        r = subprocess.run(["ots", "info", str(receipt)],
+                           capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return "unknown"
+    out = r.stdout + r.stderr
+    if "BitcoinBlockHeaderAttestation" in out:
+        return "confirmed"
+    if "PendingAttestation" in out:
+        return "pending"
+    return "unknown"
+
+
+def _sign_anchor(msg_path: Path) -> None:
+    """Detached SSH signature over msg_path → sibling <head16>.sig.
+    Writes anchors/allowed_signers on first use. Degrades, never raises."""
+    import os
+    import subprocess
+    key = os.environ.get("BLACK_ENTROPY_SIGNING_KEY")
+    if not key:
+        print("sign:  BLACK_ENTROPY_SIGNING_KEY not set — signature skipped")
+        return
+    key      = str(Path(key).expanduser())
+    allowed  = msg_path.parent / "allowed_signers"
+    produced = msg_path.parent / (msg_path.name + ".sig")   # ssh-keygen writes <file>.sig
+    sig      = msg_path.with_suffix(".sig")                 # we keep <head16>.sig
+    try:
+        if not allowed.exists():
+            principal = os.environ.get("BLACK_ENTROPY_SIGNING_ID", "black-entropy-operator")
+            pub = subprocess.run(["ssh-keygen", "-y", "-f", key],
+                                 capture_output=True, text=True, timeout=10)
+            if pub.returncode != 0:
+                print(f"sign:  cannot derive public key from {key} — signature skipped")
+                return
+            allowed.write_text(f"{principal} {pub.stdout.strip()}\n")
+            print(f"sign:  anchors/allowed_signers written (principal `{principal}`)")
+        r = subprocess.run(
+            ["ssh-keygen", "-Y", "sign", "-f", key, "-n", SSH_SIG_NAMESPACE, str(msg_path)],
+            capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        print(f"sign:  ssh-keygen failed ({e}) — signature skipped")
+        return
+    if r.returncode != 0 or not produced.exists():
+        detail = (r.stderr or r.stdout).strip().splitlines()
+        print(f"sign:  ssh-keygen failed ({detail[-1] if detail else 'no output'}) "
+              "— signature skipped")
+        produced.unlink(missing_ok=True)
+        return
+    produced.replace(sig)
+    print(f"sign:  signature → anchors/{sig.name}")
+
+
+def _anchor_upgrade() -> int:
+    """`main.py anchor upgrade` — promote pending OTS receipts to Bitcoin
+    attestations. Receipts stay 'pending' forever unless this runs."""
+    import shutil
+    import subprocess
+    if shutil.which("ots") is None:
+        print("`ots` not installed — cannot upgrade receipts "
+              "(pip install opentimestamps-client)")
+        return 1
+    adir     = ROOT / "anchors"
+    receipts = sorted(adir.glob("*.ots")) if adir.exists() else []
+    if not receipts:
+        print("No receipts in anchors/ — nothing to upgrade.")
+        return 0
+    errors = 0
+    for receipt in receipts:
+        if _ots_status(receipt) == "confirmed":
+            print(f"{receipt.name}: already confirmed")
+            continue
+        try:
+            subprocess.run(["ots", "upgrade", str(receipt)],
+                           capture_output=True, text=True, timeout=30)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            print(f"{receipt.name}: upgrade failed ({e})")
+            errors += 1
+            continue
+        (adir / (receipt.name + ".bak")).unlink(missing_ok=True)   # ots' pre-upgrade copy
+        status = _ots_status(receipt)
+        print(f"{receipt.name}: {status}"
+              + ("" if status == "confirmed"
+                 else " (calendar not aggregated yet — retry later)"))
+    return 1 if errors else 0
+
+
+def _anchor_verify() -> int:
+    """`main.py anchor verify` — re-derive every row's message, check its
+    signature against anchors/allowed_signers, report OTS receipt status."""
+    import shutil
+    import subprocess
+    rows = _anchor_rows()
+    if not rows:
+        print("No anchor rows in ANCHORS.md — nothing to verify.")
+        return 0
+    adir      = ROOT / "anchors"
+    allowed   = adir / "allowed_signers"
+    principal = None
+    if allowed.exists():
+        lines     = [l.strip() for l in allowed.read_text().splitlines()]
+        lines     = [l for l in lines if l and not l.startswith("#")]
+        principal = lines[0].split()[0] if lines else None
+    have_ots = shutil.which("ots") is not None
+    if not have_ots:
+        print("`ots` not installed — receipt status not checked")
+    bad = 0
+    for t, length, head in rows:
+        msg    = anchor_message(t, length, head)
+        base   = adir / head[:16]
+        status = []
+        ok     = True
+        msg_f  = base.with_suffix(".msg")
+        if msg_f.exists() and msg_f.read_bytes() != msg:
+            status.append("MSG FILE MISMATCH")
+            ok = False
+        sig = base.with_suffix(".sig")
+        if not sig.exists():
+            status.append("unsigned")
+        elif principal is None:
+            status.append("SIG UNCHECKABLE (no anchors/allowed_signers)")
+            ok = False
+        else:
+            try:
+                r = subprocess.run(
+                    ["ssh-keygen", "-Y", "verify", "-f", str(allowed),
+                     "-I", principal, "-n", SSH_SIG_NAMESPACE, "-s", str(sig)],
+                    input=msg, capture_output=True, timeout=10)
+                if r.returncode == 0:
+                    status.append("sig ok")
+                else:
+                    status.append("SIG FAILED")
+                    ok = False
+            except (OSError, subprocess.TimeoutExpired) as e:
+                status.append(f"SIG UNCHECKABLE ({e})")
+                ok = False
+        receipt = base.with_suffix(".ots")
+        if not receipt.exists():
+            status.append("no receipt")
+        elif have_ots:
+            status.append(f"ots {_ots_status(receipt)}")
+        else:
+            status.append("receipt present")
+        bad += 0 if ok else 1
+        print(f"{head[:16]}…  length={length}  " + " · ".join(status))
+    print(f"{len(rows)} row(s) checked, {bad} problem(s)")
+    return 1 if bad else 0
+
+
 def cmd_anchor() -> int:
-    """Record the verified chain head in ANCHORS.md; committing that file to a
-    public repository completes the external anchor (LEDGER_SPEC §6)."""
+    """Record the verified chain head in ANCHORS.md, OTS-stamp it, and sign it;
+    committing ANCHORS.md and anchors/ to a public repository completes the
+    external anchor (LEDGER_SPEC §6). Subcommands: `anchor upgrade` promotes
+    pending OTS receipts, `anchor verify` re-checks every recorded row."""
     from datetime import datetime, timezone
     from calibration_engine.store.db import get_conn
     from calibration_engine.store.ledger import verify_chain, append_event
+
+    rest = sys.argv[2:]
+    if rest == ["upgrade"]:
+        return _anchor_upgrade()
+    if rest == ["verify"]:
+        return _anchor_verify()
+    if rest:
+        print("usage: main.py anchor [upgrade|verify]")
+        return 2
 
     conn = get_conn()
     try:
@@ -271,6 +503,11 @@ def cmd_anchor() -> int:
                 "file to a public repository anchors the ledger outside the\n"
                 "operator's control ([docs/LEDGER_SPEC.md](docs/LEDGER_SPEC.md) §6):\n"
                 "backdating then requires forging third-party history.\n\n"
+                "Each row is also OpenTimestamps-stamped and Ed25519-signed into\n"
+                "[anchors/](anchors/) — `<first16-of-head>.ots` / `.sig`, exact signed\n"
+                "bytes (`black-entropy-anchor-v1\\n<t>\\n<length>\\n<head>\\n`) in `.msg`,\n"
+                "operator public key in `anchors/allowed_signers`;\n"
+                "`python main.py anchor verify` re-checks every row.\n\n"
                 "| anchored (UTC) | chain length | head hash |\n"
                 "|---|---|---|\n"
             )
@@ -285,7 +522,16 @@ def cmd_anchor() -> int:
     finally:
         conn.close()
     print(f"Anchored head {v['head'][:16]}… (length {v['length']}) → ANCHORS.md")
-    print("Commit ANCHORS.md (and optionally stamp it with OpenTimestamps) to complete the anchor.")
+
+    import os
+    import shutil
+    msg_path = ROOT / "anchors" / f"{v['head'][:16]}.msg"
+    if shutil.which("ots") is not None or os.environ.get("BLACK_ENTROPY_SIGNING_KEY"):
+        msg_path.parent.mkdir(exist_ok=True)
+        msg_path.write_bytes(anchor_message(t, v["length"], v["head"]))
+    _ots_stamp(msg_path)     # `ots` absent        → one-line notice, nothing written
+    _sign_anchor(msg_path)   # no key configured   → one-line notice, nothing written
+    print("Commit ANCHORS.md and anchors/ to complete the anchor.")
     return 0
 
 
@@ -362,8 +608,8 @@ def main() -> int:
     )
     ap.add_argument("command", choices=COMMANDS, nargs="?", default="all")
     ap.add_argument("rest", nargs="*",
-                    help="extra args for 'agent' (key=value), 'commit' (payload), "
-                         "'reveal' (payload salt hash)")
+                    help="extra args for 'agent' (key=value), 'anchor' (upgrade|verify), "
+                         "'commit' (payload), 'reveal' (payload salt hash)")
     args = ap.parse_args()
     return COMMANDS[args.command]()
 
